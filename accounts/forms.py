@@ -92,8 +92,8 @@ class AccountLookupForm(forms.Form):
     )
 
 
-class VerifyResetCodeForm(SetPasswordForm):
-    """Password reset step 2: new password plus the emailed 6-digit code (code is checked in the view)."""
+class VerifyResetCodeForm(forms.Form):
+    """Password reset step 2: the emailed 6-digit code only (it is checked in the view)."""
 
     code = forms.CharField(
         label=_("Verification code"),
@@ -104,13 +104,15 @@ class VerifyResetCodeForm(SetPasswordForm):
         ),
     )
 
-    field_order = ["code", "new_password1", "new_password2"]
-
     def clean_code(self):
         code = self.cleaned_data["code"]
         if not code.isdigit():
             raise forms.ValidationError(_("Enter the 6-digit code exactly as emailed to you."))
         return code
+
+
+class NewPasswordForm(SetPasswordForm):
+    """Password reset step 3: choose a new password (only reachable after step 2 succeeds)."""
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

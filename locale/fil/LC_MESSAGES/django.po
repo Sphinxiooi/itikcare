@@ -736,8 +736,17 @@ msgstr "Humingi ng bagong code"
 msgid "Back to log in"
 msgstr "Bumalik sa pag-log in"
 
-msgid "We've sent a 6-digit code to %(masked_email)s. Enter it below along with your new password."
-msgstr "Nagpadala kami ng 6-digit na code sa %(masked_email)s. Ilagay ito sa ibaba kasama ang iyong bagong password."
+msgid "We've sent a 6-digit code to %(masked_email)s. Enter it below to continue."
+msgstr "Nagpadala kami ng 6-digit na code sa %(masked_email)s. Ilagay ito sa ibaba para magpatuloy."
+
+msgid "Verify code"
+msgstr "I-verify ang code"
+
+msgid "Your code is verified. Enter your new password below."
+msgstr "Na-verify na ang iyong code. Ilagay ang bagong password sa ibaba."
+
+msgid "Saving your new password…"
+msgstr "Sine-save ang bagong password…"
 
 msgid "Reset your password"
 msgstr "I-reset ang iyong password"

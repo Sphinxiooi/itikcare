@@ -203,6 +203,10 @@ html.dark .itik-skel-card { background-color: var(--surface-card, #151f1c); }
 /* ---------- Offline bar ---------- */
 .itik-offline {
     position: fixed;
+    /* top/right/margin undo the browser's own [popover] centring (see states.js) */
+    top: auto;
+    right: auto;
+    margin: 0;
     left: 50%;
     bottom: 1rem;
     z-index: 9998; /* just under the page-transition loader (9999) */
@@ -227,6 +231,10 @@ html.dark .itik-skel-card { background-color: var(--surface-card, #151f1c); }
     transform: translate(-50%, 0);
     transition: opacity 200ms ease-out, transform 200ms ease-out, visibility 0s;
 }
+/* Over a pop-up: just the title, at the top, so the pop-up's buttons stay visible even
+   on a small phone. */
+html:has(dialog:modal) .itik-offline { top: 1rem; bottom: auto; }
+html:has(dialog:modal) .itik-offline__body { display: none; }
 .itik-offline svg { width: 1.5rem; height: 1.5rem; flex: none; margin-top: 0.1rem; }
 .itik-offline__title { margin: 0; font-size: 0.9rem; font-weight: 700; }
 .itik-offline__body { margin: 0.15rem 0 0; font-size: 0.8rem; line-height: 1.35; }

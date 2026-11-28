@@ -1,5 +1,7 @@
-"""Measure the tri-day overlap: drop training rows whose 3-day total includes a test day,
-retrain, and compare on the same test rows. Saves triday_leak_check.json.
+"""Measure the tri-day overlap in the real-data-only training: drop training rows whose
+3-day total includes a test day, retrain, and compare on the same test rows. The final
+hybrid model already removes these rows (forecasting/gapfill.py), so only the real-data
+comparison is measured. Saves triday_leak_check.json.
 
 Run after hybrid_fill_experiment.py:
     venv/Scripts/python docs/hybrid_fill/check_triday_leak.py
@@ -16,9 +18,7 @@ base = model_frame(real, target)
 train, test = ml.chronological_split(base, TEST_FRACTION)
 denom = float(base[target].mean())
 windows = test_windows(test)
-filled, _ = hybrid_fill(windows, True)
-frame = model_frame(filled, target)
-training_sets = {"real_level": train, "hybrid_level": frame[~in_windows(frame, windows, False)]}
+training_sets = {"real_level": train}
 
 saved = {}
 for name, training in training_sets.items():

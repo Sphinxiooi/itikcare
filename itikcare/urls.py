@@ -39,6 +39,11 @@ urlpatterns = [
         name='password_reset_verify',
     ),
     path(
+        'accounts/password-reset/new-password/',
+        accounts_views.set_new_password,
+        name='password_reset_new_password',
+    ),
+    path(
         'accounts/reset/done/',
         auth_views.PasswordResetCompleteView.as_view(template_name='registration/password_reset_complete.html'),
         name='password_reset_complete',

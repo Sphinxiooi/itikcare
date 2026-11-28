@@ -11,6 +11,7 @@ from django.contrib.auth.views import LoginView
 from django.core.mail import send_mail
 from django.core.management import call_command
 from django.db import transaction
+from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -31,6 +32,7 @@ from .forms import (
     AccountDeletionForm,
     AccountLookupForm,
     AccountSettingsForm,
+    NewPasswordForm,
     SignupForm,
     VerifyResetCodeForm,
 )
@@ -163,8 +165,12 @@ def delete_account(request):
         )
         return redirect("account_settings")
 
+    # The delete pop-up (templates/base.html) posts with fetch and expects JSON
+    is_ajax = request.headers.get("X-Requested-With") == "XMLHttpRequest"
     form = AccountDeletionForm(request.POST, user=user)
     if not form.is_valid():
+        if is_ajax:
+            return JsonResponse({"error": form.errors["confirmation"][0]}, status=400)
         messages.error(request, form.errors["confirmation"][0])
         return redirect("account_settings")
 
@@ -189,12 +195,50 @@ def delete_account(request):
 
     logout(request)
     messages.info(request, _("Your account has been deleted."))
+    if is_ajax:
+        return JsonResponse({"redirect": reverse("login")})
     return redirect("login")
 
 
 # ---------- password reset (emailed 6-digit code) ----------
 RESET_CODE_EXPIRY_MINUTES = 10
 RESET_CODE_MAX_ATTEMPTS = 5
+# How long a verified farmer has to submit the new password
+NEW_PASSWORD_WINDOW_MINUTES = 10
+# Session keys: who is resetting, and which code they have proven they hold
+RESET_USERNAME_KEY = "password_reset_username"
+RESET_VERIFIED_KEY = "password_reset_verified_code_id"
+
+
+def _reset_user(request):
+    """The active account this browser session is resetting, or None."""
+    username = request.session.get(RESET_USERNAME_KEY)
+    if not username:
+        return None
+    return User.objects.filter(username=username, is_active=True).first()
+
+
+def _verified_reset_code(request, user):
+    """The code this session verified, if still inside the new-password window."""
+    code_id = request.session.get(RESET_VERIFIED_KEY)
+    if code_id is None:
+        return None
+    cutoff = timezone.now() - timedelta(minutes=NEW_PASSWORD_WINDOW_MINUTES)
+    return PasswordResetCode.objects.filter(
+        pk=code_id, user=user, consumed_at__gt=cutoff
+    ).first()
+
+
+def _clear_reset_session(request):
+    request.session.pop(RESET_USERNAME_KEY, None)
+    request.session.pop(RESET_VERIFIED_KEY, None)
+
+
+def _restart_reset(request, message, level=messages.INFO):
+    """Drop the half-finished reset and send the farmer back to step 1."""
+    _clear_reset_session(request)
+    messages.add_message(request, level, message)
+    return redirect("password_reset")
 
 
 def _mask_email(email):
@@ -269,7 +313,8 @@ def request_reset_code(request):
                             _("We couldn't confirm the email sent just now — if no code "
                             "arrives shortly, request a new one."),
                         )
-                request.session["password_reset_username"] = user.username
+                _clear_reset_session(request)
+                request.session[RESET_USERNAME_KEY] = user.username
                 return redirect("password_reset_verify")
     else:
         form = AccountLookupForm()
@@ -278,19 +323,18 @@ def request_reset_code(request):
 
 @ratelimit(key="ip", rate="20/h", method="POST", block=True)
 def verify_reset_code(request):
-    """Step 2: check the emailed code and set the new password."""
-    username = request.session.get("password_reset_username")
-    user = User.objects.filter(username=username, is_active=True).first() if username else None
+    """Step 2: check the emailed code. The new password is asked for on the next page."""
+    user = _reset_user(request)
     if user is None:
-        request.session.pop("password_reset_username", None)
-        messages.info(request, _("Start the password reset process again."))
-        return redirect("password_reset")
+        return _restart_reset(request, _("Start the password reset process again."))
+    # Already verified (e.g. the Back button): the code is used up, so move on
+    if _verified_reset_code(request, user) is not None:
+        return redirect("password_reset_new_password")
 
     masked_email = _mask_email(user.email)
 
     if request.method == "POST":
-        form = VerifyResetCodeForm(user=user, data=request.POST)
-        reset_succeeded = False
+        form = VerifyResetCodeForm(request.POST)
         if form.is_valid():
             with transaction.atomic():
                 reset_code = (
@@ -300,37 +344,60 @@ def verify_reset_code(request):
                     .first()
                 )
                 if reset_code is None:
-                    request.session.pop("password_reset_username", None)
-                    messages.error(request, _("That code has expired — request a new one."))
-                    return redirect("password_reset")
+                    return _restart_reset(
+                        request, _("That code has expired — request a new one."), messages.ERROR
+                    )
 
                 if check_password(form.cleaned_data["code"], reset_code.code_hash):
-                    form.save()
+                    # Each code can be verified once; this session may now set a password
                     reset_code.consumed_at = timezone.now()
                     reset_code.save(update_fields=["consumed_at"])
-                    request.session.pop("password_reset_username", None)
-                    reset_succeeded = True
-                else:
-                    reset_code.attempts += 1
-                    if reset_code.attempts >= RESET_CODE_MAX_ATTEMPTS:
-                        reset_code.delete()
-                        request.session.pop("password_reset_username", None)
-                        messages.error(
-                            request, _("Too many incorrect attempts — request a new code.")
-                        )
-                        return redirect("password_reset")
-                    reset_code.save(update_fields=["attempts"])
-                    remaining = RESET_CODE_MAX_ATTEMPTS - reset_code.attempts
-                    form.add_error("code", _("Incorrect code — %(remaining)s attempt(s) left.") % {"remaining": remaining})
-        if reset_succeeded:
-            return redirect("password_reset_complete")
+                    request.session[RESET_VERIFIED_KEY] = reset_code.pk
+                    return redirect("password_reset_new_password")
+
+                reset_code.attempts += 1
+                if reset_code.attempts >= RESET_CODE_MAX_ATTEMPTS:
+                    reset_code.delete()
+                    return _restart_reset(
+                        request,
+                        _("Too many incorrect attempts — request a new code."),
+                        messages.ERROR,
+                    )
+                reset_code.save(update_fields=["attempts"])
+                remaining = RESET_CODE_MAX_ATTEMPTS - reset_code.attempts
+                form.add_error("code", _("Incorrect code — %(remaining)s attempt(s) left.") % {"remaining": remaining})
     else:
-        form = VerifyResetCodeForm(user=user)
+        form = VerifyResetCodeForm()
     return render(
         request,
-        "registration/password_reset_confirm.html",
+        "registration/password_reset_verify.html",
         {"form": form, "masked_email": masked_email},
     )
+
+
+@ratelimit(key="ip", rate="20/h", method="POST", block=True)
+def set_new_password(request):
+    """Step 3: choose a new password. Refused unless this session passed step 2."""
+    user = _reset_user(request)
+    if user is None:
+        return _restart_reset(request, _("Start the password reset process again."))
+    if _verified_reset_code(request, user) is None:
+        # Not verified yet: back to the code page
+        if RESET_VERIFIED_KEY not in request.session:
+            return redirect("password_reset_verify")
+        return _restart_reset(
+            request, _("That code has expired — request a new one."), messages.ERROR
+        )
+
+    if request.method == "POST":
+        form = NewPasswordForm(user=user, data=request.POST)
+        if form.is_valid():
+            form.save()
+            _clear_reset_session(request)
+            return redirect("password_reset_complete")
+    else:
+        form = NewPasswordForm(user=user)
+    return render(request, "registration/password_reset_confirm.html", {"form": form})
 
 
 # ---------- Google sign-in ----------

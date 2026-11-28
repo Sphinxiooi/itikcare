@@ -14,6 +14,7 @@ import json
 import sys
 from pathlib import Path
 
+import joblib
 import numpy as np
 import pandas as pd
 import sklearn
@@ -24,6 +25,7 @@ from sklearn.impute import IterativeImputer
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
+from forecasting import gapfill  # noqa: E402
 from forecasting import pipeline as ml  # noqa: E402
 
 SEG = ml.SEGMENT_COLUMN
@@ -128,6 +130,7 @@ def train_and_score(train, test, target, delta, denom):
     if delta:
         pred = pred + yesterday(test, target).to_numpy()
     return {
+        "model": model,  # not JSON; the caller removes it before saving results
         "n_train": len(train),
         "metrics": ml.evaluate(test[target], pred, denom),
         "best_params": params,
@@ -145,6 +148,7 @@ results = {
     "real_rows": len(real),
     "targets": {},
 }
+final_models = {}
 
 for key, target in (("daily", ml.DAILY_TARGET), ("triday", ml.TRI_DAY_TARGET)):
     base = model_frame(real, target)
@@ -169,10 +173,18 @@ for key, target in (("daily", ml.DAILY_TARGET), ("triday", ml.TRI_DAY_TARGET)):
             out["filled_days"] = int(filled.synthetic.sum())
             filled.drop(columns=SEG).rename(columns={v: k for k, v in CSV_NAMES.items()} | {
                 "synthetic": "Is_Synthetic"}).to_csv(HERE / f"filled_dataset_{key}.csv", index=False)
+            # The system's own code: same fill, and also removes training rows whose
+            # lag features or tri-day total touch a test day.
+            training_sets["hybrid"], _ = gapfill.hybrid_training_frame(real, test, target)
+            out["synthetic_training_rows"] = int(training_sets["hybrid"].synthetic.sum())
     for name, training in training_sets.items():
         for delta in (False, True):
             label = f"{name}_{'delta' if delta else 'level'}"
-            out["runs"][label] = train_and_score(training, test, target, delta, denom)
+            run = train_and_score(training, test, target, delta, denom)
+            model = run.pop("model")
+            if label == "hybrid_level":
+                final_models[key] = model
+            out["runs"][label] = run
             m = out["runs"][label]["metrics"]
             print(f"{key:7s} {label:14s} MAE {m['mae']:6.2f} RMSE {m['rmse']:6.2f} "
                   f"MAPE {m['mape']*100:5.2f}% R2 {m['r2']:.3f} "
@@ -181,3 +193,19 @@ for key, target in (("daily", ml.DAILY_TARGET), ("triday", ml.TRI_DAY_TARGET)):
 
 (HERE / "results.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
 print("saved", HERE / "results.json")
+
+# The one final model (daily + tri-day), with the same keys as the app's model files.
+final_runs = {k: results["targets"][k]["runs"]["hybrid_level"] for k in ("daily", "triday")}
+joblib.dump({
+    "model_version": "itikcare-hybrid-final",
+    "data_method": "hybrid",
+    "feature_names": ml.MODEL_FEATURES,
+    "n_samples": len(real),
+    "daily_pipeline": final_models["daily"],
+    "tri_day_pipeline": final_models["triday"],
+    "feature_importances": {"daily": final_runs["daily"]["importances"],
+                            "tri_day": final_runs["triday"]["importances"]},
+    "metrics": {"daily": final_runs["daily"]["metrics"], "tri_day": final_runs["triday"]["metrics"]},
+    "versions": results["versions"],
+}, HERE / "final_model.joblib", compress=3)
+print("saved", HERE / "final_model.joblib")

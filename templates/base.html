@@ -136,7 +136,7 @@
                 reversible from here — you'd need to ask an admin to restore access.
                 {% endblocktranslate %}
             </p>
-            <form method="post" action="{% url 'delete_account' %}" data-loader-text="{% translate "Deleting your account…" %}">
+            <form id="delete-account-form" method="post" action="{% url 'delete_account' %}" data-loader-text="{% translate "Deleting your account…" %}">
                 {% csrf_token %}
                 <label for="delete-confirm-input" class="block text-sm font-medium text-gray-700 mb-1">
                     {% if user.has_usable_password %}{% translate "Current password" %}{% else %}{% blocktranslate with username=user.username %}Type your username ("{{ username }}") to confirm{% endblocktranslate %}{% endif %}
@@ -146,6 +146,11 @@
                        autocomplete="{% if user.has_usable_password %}current-password{% else %}off{% endif %}"
                        class="w-full rounded-md border border-gray-300 px-3 py-2 text-sm mb-4
                               focus:outline-none focus:ring-2 focus:ring-red-600 focus:border-red-600">
+                {# Wrong password / username: shown here, so the pop-up stays open #}
+                {# Not a p.text-red-600: itik-feedback.js would restyle that and unhide it #}
+                <div id="delete-account-error" class="hidden mb-4">
+                    <p class="itik-form-error" role="alert"></p>
+                </div>
                 <div class="flex justify-end gap-3">
                     <button type="button" id="delete-account-cancel"
                             class="text-gray-600 font-medium px-4 py-2.5 rounded-lg hover:bg-gray-100 transition-colors">
@@ -160,6 +165,9 @@
         </div>
     </dialog>
     {% endif %}
+
+    {# Page-specific pop-ups go here, outside <main> so a loading skeleton never replaces them #}
+    {% block modals %}{% endblock %}
 
     <div>
         <div id="sidebar-backdrop" class="hidden fixed inset-0 top-14 bg-black/40 z-40 md:hidden"></div>
@@ -396,6 +404,14 @@
                     event.preventDefault();
                     closeConfirmModal();
                 });
+            } else {
+                // Very old browser without <dialog>: still never delete anything unasked.
+                document.addEventListener("submit", function (event) {
+                    var form = event.target;
+                    if (form.matches && form.matches("form[data-confirm]") && !window.confirm(form.dataset.confirm)) {
+                        event.preventDefault();
+                    }
+                }, true);
             }
 
             // Delete-account confirmation dialog (base.html's own #delete-account-modal,
@@ -409,6 +425,10 @@
             var deleteModal = document.getElementById("delete-account-modal");
             if (deleteModal && typeof deleteModal.showModal === "function") {
                 var deleteCancelBtn = document.getElementById("delete-account-cancel");
+                var deleteForm = document.getElementById("delete-account-form");
+                var deleteError = document.getElementById("delete-account-error");
+                var deleteSubmitBtn = deleteForm.querySelector('button[type="submit"]');
+                var deleteBusy = false;
                 var deletePrefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
                 function openDeleteModal() {
@@ -424,7 +444,19 @@
                     });
                 }
 
+                function setDeleteBusy(busy) {
+                    deleteBusy = busy;
+                    deleteSubmitBtn.disabled = busy;
+                    deleteCancelBtn.disabled = busy;
+                }
+
                 function closeDeleteModal() {
+                    if (deleteBusy) {
+                        return;
+                    }
+                    // Don't leave a typed password or an old error behind for next time
+                    deleteForm.reset();
+                    deleteError.classList.add("hidden");
                     if (deletePrefersReducedMotion) {
                         deleteModal.classList.remove("is-open");
                         deleteModal.close();
@@ -456,6 +488,54 @@
                     event.preventDefault();
                     closeDeleteModal();
                 });
+
+                // Sent with fetch so a wrong password is reported inside the pop-up
+                // instead of reloading the page. Registered before the double-submit
+                // guard below, which then sees defaultPrevented and leaves it alone.
+                document.addEventListener("submit", function (event) {
+                    if (event.target !== deleteForm) {
+                        return;
+                    }
+                    event.preventDefault();
+                    if (deleteBusy) {
+                        return;
+                    }
+                    var body = new FormData(deleteForm);
+                    setDeleteBusy(true);
+                    deleteError.classList.add("hidden");
+                    if (window.ItikDuckLoader) {
+                        window.ItikDuckLoader.show(deleteForm.dataset.loaderText);
+                    }
+                    fetch(deleteForm.action, {
+                        method: "POST",
+                        body: body,
+                        headers: { "X-Requested-With": "XMLHttpRequest" },
+                    })
+                        .then(function (response) {
+                            return response.json();
+                        })
+                        .then(function (data) {
+                            if (data.redirect) {
+                                window.location.href = data.redirect;
+                                return;
+                            }
+                            if (!data.error) {
+                                throw new Error("unexpected response");
+                            }
+                            if (window.ItikDuckLoader) { window.ItikDuckLoader.hide(); }
+                            setDeleteBusy(false);
+                            deleteError.querySelector("p").textContent = data.error;
+                            deleteError.classList.remove("hidden");
+                            var input = document.getElementById("delete-confirm-input");
+                            input.value = "";
+                            input.focus();
+                        })
+                        .catch(function () {
+                            // Expired session, server error...: never resend a delete on our
+                            // own. Reloading shows where the account really stands.
+                            window.location.reload();
+                        });
+                }, true);
             }
 
             // Account Settings' Personal Information card (templates/account/

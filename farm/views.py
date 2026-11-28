@@ -44,7 +44,7 @@ logger = logging.getLogger(__name__)
 # ---------- daily log entry ----------
 @login_required
 def log_daily_data(request):
-    """Create a DailyLog: validate, show a confirmation screen, then save (and forecast if dated today)."""
+    """Create a DailyLog: validate, show a confirmation pop-up, then save (and forecast if dated today)."""
 
     active_flock = get_active_flock(request.user)
     if active_flock is None:
@@ -65,7 +65,7 @@ def log_daily_data(request):
             if DailyLog.objects.filter(flock=active_flock, date=new_date).exists():
                 form.add_error("date", "A record for this date already exists — edit it from Farm Records instead.")
             elif request.POST.get("confirmed") != "1":
-                # First pass: show the confirmation screen (with anomaly warnings), don't save yet
+                # First pass: show the review pop-up (with anomaly warnings), don't save yet
                 anomaly_warnings = detect_daily_log_anomalies(active_flock, form.cleaned_data)
                 context = {
                     "active_nav": "log_daily_data",
@@ -343,7 +343,11 @@ def farm_record_edit(request, pk):
 # ---------- delete a record ----------
 @login_required
 def farm_record_delete(request, pk):
-    """Delete a DailyLog (after a confirm page) along with its same-day Forecast."""
+    """Delete a DailyLog along with its same-day Forecast.
+
+    Only POST deletes. The "are you sure?" step is a pop-up on the edit page, so a
+    GET (an old link or bookmark) is sent there.
+    """
 
     daily_log = get_object_or_404(DailyLog, pk=pk, flock__owner=request.user)
     if daily_log.is_locked:
@@ -359,16 +363,15 @@ def farm_record_delete(request, pk):
         )
         return redirect("farm_records")
 
-    if request.method == "POST":
-        log_date = daily_log.date
-        flock = daily_log.flock
-        daily_log.delete()
-        Forecast.objects.filter(flock=flock, forecast_date=log_date).delete()
-        messages.success(request, _("Record for %(date)s deleted.") % {"date": log_date})
-        return redirect("farm_records")
+    if request.method != "POST":
+        return redirect("farm_record_edit", pk=daily_log.pk)
 
-    context = {"active_nav": "records", "daily_log": daily_log}
-    return render(request, "farm/farm_record_delete_confirm.html", context)
+    log_date = daily_log.date
+    flock = daily_log.flock
+    daily_log.delete()
+    Forecast.objects.filter(flock=flock, forecast_date=log_date).delete()
+    messages.success(request, _("Record for %(date)s deleted.") % {"date": log_date})
+    return redirect("farm_records")
 
 
 # ---------- flock profile ----------

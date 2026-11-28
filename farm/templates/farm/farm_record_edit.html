@@ -24,10 +24,21 @@
                 {% translate "Save Changes" %}
             </button>
             <a href="{% url 'farm_records' %}" class="text-gray-600 font-medium px-4 py-2.5 hover:text-gray-900">{% translate "Cancel" %}</a>
-            <a href="{% url 'farm_record_delete' daily_log.pk %}" class="ml-auto text-sm font-medium text-red-700 px-4 py-2.5 hover:text-red-800 hover:underline">
+            {# Belongs to the delete form below (forms can't be nested) #}
+            <button type="submit" form="delete-record-form" class="ml-auto text-sm font-medium text-red-700 px-4 py-2.5 hover:text-red-800 hover:underline">
                 {% translate "Delete Record" %}
-            </a>
+            </button>
         </div>
+    </form>
+
+    {# base.html's pop-up asks first (data-confirm); only accepting it sends the delete #}
+    <form id="delete-record-form" method="post" action="{% url 'farm_record_delete' daily_log.pk %}"
+          data-confirm="{% translate "This permanently removes this daily log and its edit history. This cannot be undone." %}"
+          data-confirm-title="{% blocktranslate with date=daily_log.date %}Delete Record — {{ date }}?{% endblocktranslate %}"
+          data-confirm-label="{% translate "Delete Record" %}"
+          data-confirm-danger="true"
+          data-loader-text="{% translate "Deleting record…" %}">
+        {% csrf_token %}
     </form>
 
     {% if daily_log.edits.all %}

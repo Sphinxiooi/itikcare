@@ -244,7 +244,27 @@
         offlineBar = el("div", "itik-offline");
         offlineBar.setAttribute("role", "status");
         offlineBar.setAttribute("aria-live", "polite");
+        // A popover lives in the browser's top layer, so the bar can show above an open
+        // pop-up (<dialog>). z-index alone can't. Browsers without popover support just
+        // use z-index.
+        offlineBar.setAttribute("popover", "manual");
         return offlineBar;
+    }
+
+    // (Re-)enter the top layer, which is ordered by when each element entered it, so the
+    // bar ends up above whichever pop-up was opened most recently.
+    function raiseToTopLayer(node) {
+        if (typeof node.showPopover !== "function") {
+            return;
+        }
+        try {
+            if (node.matches(":popover-open")) {
+                node.hidePopover();
+            }
+            node.showPopover();
+        } catch (err) {
+            // Falls back to plain z-index stacking.
+        }
     }
 
     function showOfflineBar() {
@@ -259,6 +279,7 @@
         if (!bar.isConnected) {
             document.body.appendChild(bar);
         }
+        raiseToTopLayer(bar);
         void bar.offsetWidth;
         bar.classList.add("is-active");
     }

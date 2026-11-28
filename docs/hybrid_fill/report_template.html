@@ -47,14 +47,14 @@ a{color:var(--accent)}
 
 <main>
 <h1>Hybrid Gap Filling</h1>
-<p class="sub">ItikCare egg-yield forecasting. Change record, training parameters and test results.</p>
-<div class="status"><b>Status: tested in a dry run only.</b> The ItikCare system and its database are unchanged. Applying this change needs adviser approval.</div>
+<p class="sub">ItikCare egg-yield forecasting. Final model, training parameters and test results.</p>
+<div class="status"><b>Status: adopted.</b> The ItikCare system trains with this method (setting FORECAST_GAP_FILL), adviser-approved, recorded 2026-11-28. No synthetic rows are stored in the database.</div>
 
 <h2>1. Summary</h2>
 <ul>
 <li>The panel asked for a daily dataset without gaps. We filled three of the four gaps (192 days) with a hybrid method.</li>
-<li>The hybrid model <b>passes all four forecasting thresholds</b> for daily and tri-day yield.</li>
-<li>On the full test set it is <b>slightly less accurate</b> than the model trained on real data only.</li>
+<li>The final (hybrid) model <b>passes all four forecasting thresholds</b> for daily and tri-day yield.</li>
+<li>On the full test set it is <b>less accurate</b> than the model trained on real data only: 12.42 against 12.35 eggs daily, and 51.51 against 43.90 eggs tri-day.</li>
 <li><b>Check the source data before submitting.</b> Some egg counts form straight lines that look estimated, including 42 of the 97 test days. See section 9.</li>
 <li>The simple rule "same as yesterday" is more accurate than both models.</li>
 <li>One gap stays empty because the flock was replaced during it.</li>
@@ -66,11 +66,11 @@ a{color:var(--accent)}
 <tr><th>Item</th><th>Before (real data only)</th><th>After (hybrid fill)</th></tr>
 <tr><td>Days in the dataset</td><td>666 observed</td><td>858 (666 observed + 192 synthetic, 22.4%)</td></tr>
 <tr><td>Continuous segments</td><td>5 caging periods</td><td>2 series, one per flock generation</td></tr>
-<tr><td>Daily training / test rows</td><td>554 / 97</td><td>755 / 97</td></tr>
-<tr><td>Tri-day training / test rows</td><td>544 / 97</td><td>745 / 97</td></tr>
+<tr><td>Daily training / test rows</td><td>554 / 97</td><td>746 / 97 (183 training rows are synthetic)</td></tr>
+<tr><td>Tri-day training / test rows</td><td>544 / 97</td><td>726 / 97 (183 training rows are synthetic)</td></tr>
 <tr><td>Model inputs and target</td><td colspan="2">Unchanged: 5 daily inputs, lag1 and roll3; predicts egg yield</td></tr>
 </table></div>
-<p>Training rows rise by 201: the 192 filled days, plus 9 real days at the start of periods 2, 4 and 5 that now have a 3-day history.</p>
+<p>In the final training data, 9 real days at the start of periods 2, 4 and 5 gain a 3-day history. Rows right after a test period are removed because their history would come from test days. For tri-day yield, rows whose 3-day total includes a test day are removed too.</p>
 <div class="scroll"><table>
 <tr><th>Gap</th><th>Empty dates</th><th>Days</th><th>Action</th></tr>
 <tr><td>1</td><td>2024-06-18 to 2024-08-03</td><td>47</td><td>Filled</td></tr>
@@ -133,7 +133,7 @@ a{color:var(--accent)}
 
 <h2>7. Feature importance</h2>
 <p>The recommendations use the <b>daily</b> model's importances only. There, yesterday's yield and the 3-day average stay on top. Two lower pairs swap order: feed intake moves above flock size, and temperature moves just above humidity. The three prescriptive thresholds have not been re-tested.</p>
-<p>The tri-day importances change more (lag1 0.540 to 0.333, flock size 0.072 to 0.154, feed intake 0.037 to 0.135). The recommendations do not read them. <b>Team decision:</b> low priority, no change, since tri-day passes 4/4.</p>
+<p>The tri-day importances change more (lag1 0.540 to 0.335, flock size 0.072 to 0.154, feed intake 0.037 to 0.131). The recommendations do not read them. <b>Team decision:</b> low priority, no change, since tri-day passes 4/4.</p>
 <div class="grid" id="imp"></div>
 
 <h2>8. Other experiments</h2>
@@ -158,7 +158,7 @@ a{color:var(--accent)}
 <div class="scroll"><table>
 <tr><th>MAE in eggs</th><th>Daily: straight days (42)</th><th>Daily: other days (55)</th><th>Tri-day: straight days (42)</th><th>Tri-day: other days (55)</th></tr>
 <tr><td>Real data only</td><td>13.14</td><td>11.75</td><td>46.96</td><td>41.56</td></tr>
-<tr><td>Hybrid fill</td><td>15.44</td><td>10.62</td><td>56.44</td><td>39.67</td></tr>
+<tr><td>Hybrid fill</td><td>15.11</td><td>10.37</td><td>69.78</td><td>37.56</td></tr>
 <tr><td>Same as yesterday</td><td>2.07</td><td>9.00</td><td>11.86</td><td>23.55</td></tr>
 </table></div>
 <p>The models were not retrained without these days. Run <code>check_straight_runs.py</code> to repeat this check.</p>
@@ -167,29 +167,32 @@ a{color:var(--accent)}
 <li>192 of 858 days (22.4%) are estimates, not farm records. They must stay labelled and out of the <code>DailyLog</code> table.</li>
 <li>Filled weather was not compared with recorded weather for those dates.</li>
 <li>"Same as yesterday" (3 × yesterday for tri-day) passes all thresholds and beats both models.</li>
-<li>In the existing pipeline, the last two tri-day training rows of each period include egg counts from the first test days (10 rows in total). Removing them and retraining raises tri-day MAE from 43.90 to 49.32 (real data) and from 46.93 to 48.00 (hybrid). Both still pass 4/4. <b>Team decision:</b> accepted, not fixed, disclosed here.</li>
+<li>The final model removes training rows whose 3-day total includes a test day. The real-data-only comparison still has them (10 rows): removing them raises its tri-day MAE from 43.90 to 49.32, still passing 4/4.</li>
+<li>The tuning folds inside the training data include synthetic rows.</li>
+<li>These figures come from <code>ItikCareDataSet.csv</code>. The live system trains on each farm's database records, so its figures differ.</li>
 <li>Results come from one chronological split and one random seed.</li>
 <li>Seasonality was not tested.</li>
-<li>Project spec section 10 says gaps are expected and features must not span them. Spec section 10 and Chapter 3 need updating if this change is adopted.</li>
+<li>Project spec section 10 records the gap-filling exception. Chapter 3 of the manuscript needs the same update.</li>
 </ul>
 
 <h2>10. For the manuscript and defense</h2>
 <h3>Suggested Chapter 3 text</h3>
-<blockquote>Gaps from non-monitoring periods within a flock generation were filled using linear interpolation for egg yield, flock size, flock age and feed intake, and an iterative imputer with an Extra Trees estimator, using trend and day of year, for temperature and humidity. The gap in which the flock was replaced was not filled. Filled values are synthetic estimates, used only for training, and were computed without test-window values. Models were evaluated only on observed data. The hybrid model met all forecasting thresholds but did not improve accuracy on the full test set compared with observed data alone. For the tri-day model, a small number of training targets overlap the first test days; the thresholds were still met when those rows were removed.</blockquote>
+<blockquote>Gaps from non-monitoring periods within a flock generation were filled using linear interpolation for egg yield, flock size, flock age and feed intake, and an iterative imputer with an Extra Trees estimator, using trend and day of year, for temperature and humidity. The gap in which the flock was replaced was not filled. Filled values are synthetic estimates, used only for training, and were computed without test-window values. Training rows whose history or target included a test day were removed. Models were evaluated only on observed data. The hybrid model met all forecasting thresholds but did not improve accuracy on the full test set compared with observed data alone.</blockquote>
+<p>Suggested Chapter 4 and Chapter 5 text is in the Word version, <code>Hybrid_Gap_Filling.docx</code>, section 11.</p>
 <p>Settle the straight-line check in section 9 before using this text.</p>
 <h3>Likely questions</h3>
 <p><b>Is the filled data real?</b><br>No. It is labelled synthetic and used only to make the series continuous for training.</p>
 <p><b>Why is one gap still there?</b><br>It separates two different flocks. A line between them would describe ducks that did not exist.</p>
-<p><b>Did filling improve the model?</b><br>Not on the full test set. It passes the thresholds and is slightly less accurate than real data alone.</p>
+<p><b>Did filling improve the model?</b><br>Not on the full test set. It passes the thresholds and is less accurate than real data alone, mainly for tri-day yield.</p>
 <p><b>Why use a model if yesterday's value is more accurate?</b><br>Egg yield changes slowly, so yesterday is a strong predictor. The model also provides the feature importance that the recommendations use. The accuracy limitation remains and should be stated.</p>
 
 <h2>11. Reproducing the results</h2>
 <pre>venv/Scripts/python docs/hybrid_fill/hybrid_fill_experiment.py
-venv/Scripts/python docs/hybrid_fill/build_report.py
-venv/Scripts/python docs/hybrid_fill/check_straight_runs.py
 venv/Scripts/python docs/hybrid_fill/check_triday_leak.py
+venv/Scripts/python docs/hybrid_fill/check_straight_runs.py
+venv/Scripts/python docs/hybrid_fill/build_report.py
 venv/Scripts/python docs/hybrid_fill/build_docx.py</pre>
-<p>Files in <code>docs/hybrid_fill/</code>: <code>results.json</code>, <code>filled_dataset_daily.csv</code>, <code>filled_dataset_triday.csv</code> and <code>figures/</code> (PNG charts for the manuscript).</p>
+<p>Files in <code>docs/hybrid_fill/</code>: <code>final_model.joblib</code> (the final model), <code>results.json</code>,<code>filled_dataset_daily.csv</code>, <code>filled_dataset_triday.csv</code> and <code>figures/</code> (PNG charts for the manuscript).</p>
 <p class="sub" id="versions"></p>
 </main>
 

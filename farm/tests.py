@@ -7,8 +7,10 @@ first-ever entry with no historical data, and out-of-range manual input values.
 
 import json
 import tempfile
+from collections import Counter
 from datetime import date, datetime, timedelta
 from decimal import Decimal
+from html.parser import HTMLParser
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -357,6 +359,22 @@ class LogDailyDataConfirmationTests(TestCase):
         self.assertFalse(DailyLog.objects.exists())
         self.assertTrue(response.context["confirm_mode"])
         self.assertEqual(response.context["anomaly_warnings"], [])
+
+    def test_review_pop_up_repeats_no_element_ids(self):
+        # The pop-up's hidden copy of the entry must not reuse id_date etc.: the weather
+        # script finds the visible fields by id, and the hidden copies come first
+        response = self._unconfirmed_post()
+        ids = []
+
+        class IdCollector(HTMLParser):
+            def handle_starttag(self, tag, attrs):
+                ids.extend(value for name, value in attrs if name == "id")
+
+        IdCollector().feed(response.content.decode())
+        self.assertIn("id_date", ids)
+        self.assertEqual([i for i, count in Counter(ids).items() if count > 1], [])
+        # The values still travel with the pop-up's form
+        self.assertContains(response, 'type="hidden" name="egg_count" value="%s"' % VALID_LOG_POST["egg_count"])
 
     def test_confirmed_resubmission_saves(self):
         self._unconfirmed_post()
@@ -905,10 +923,16 @@ class FarmRecordDeleteTests(TestCase):
             temperature_c="28.0", humidity_pct="75.0", recorded_by=self.user,
         )
 
-    def test_get_shows_confirmation_without_deleting(self):
+    def test_get_redirects_to_the_edit_page_without_deleting(self):
         response = self.client.get(f"/farm-records/{self.log.pk}/delete/")
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, f"/farm-records/{self.log.pk}/edit/")
         self.assertTrue(DailyLog.objects.filter(pk=self.log.pk).exists())
+
+    def test_edit_page_asks_for_confirmation_in_a_pop_up(self):
+        response = self.client.get(f"/farm-records/{self.log.pk}/edit/")
+        self.assertContains(response, f'action="/farm-records/{self.log.pk}/delete/"')
+        self.assertContains(response, 'data-confirm-danger="true"')
+        self.assertContains(response, 'form="delete-record-form"')
 
     def test_post_deletes_the_record(self):
         response = self.client.post(f"/farm-records/{self.log.pk}/delete/", follow=True)

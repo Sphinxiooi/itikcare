@@ -163,18 +163,111 @@ class PasswordResetFlowTests(TestCase):
         self.assertEqual(mimetype, "text/html")
         self.assertIn(code, html_body)
 
-        response = self.client.post(
-            reverse("password_reset_verify"),
-            {
-                "code": code,
-                "new_password1": "brand-new-passw0rd",
-                "new_password2": "brand-new-passw0rd",
-            },
-        )
+        response = self.client.post(reverse("password_reset_verify"), {"code": code})
+        self.assertRedirects(response, reverse("password_reset_new_password"))
+
+        response = self._post_new_password()
         self.assertRedirects(response, reverse("password_reset_complete"))
 
         self.assertFalse(self.client.login(username="resetfarmer", password="old-passw0rd"))
         self.assertTrue(self.client.login(username="resetfarmer", password="brand-new-passw0rd"))
+
+    def _post_new_password(self):
+        return self.client.post(
+            reverse("password_reset_new_password"),
+            {"new_password1": "brand-new-passw0rd", "new_password2": "brand-new-passw0rd"},
+        )
+
+    def _request_code(self):
+        self.client.post(reverse("password_reset"), {"username": "resetfarmer"})
+        return self._extract_code(mail.outbox[-1])
+
+    def _assert_password_unchanged(self):
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("old-passw0rd"))
+
+    def test_code_and_password_are_asked_on_separate_pages(self):
+        code = self._request_code()
+
+        response = self.client.get(reverse("password_reset_verify"))
+        self.assertContains(response, 'name="code"')
+        self.assertNotContains(response, 'name="new_password1"')
+
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+        response = self.client.get(reverse("password_reset_new_password"))
+        self.assertContains(response, 'name="new_password1"')
+        self.assertNotContains(response, 'name="code"')
+        # Verifying alone changes nothing
+        self._assert_password_unchanged()
+
+    def test_new_password_is_refused_until_the_code_is_verified(self):
+        self._request_code()
+
+        response = self._post_new_password()
+
+        self.assertRedirects(response, reverse("password_reset_verify"))
+        self._assert_password_unchanged()
+
+    def test_new_password_page_is_refused_without_a_reset_in_progress(self):
+        response = self._post_new_password()
+
+        self.assertRedirects(response, reverse("password_reset"))
+        self._assert_password_unchanged()
+
+    def test_mismatched_passwords_stay_on_the_new_password_page(self):
+        code = self._request_code()
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+
+        response = self.client.post(
+            reverse("password_reset_new_password"),
+            {"new_password1": "brand-new-passw0rd", "new_password2": "something-else-9"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self._assert_password_unchanged()
+        # Still verified, so a corrected retry works without another code
+        self.assertRedirects(self._post_new_password(), reverse("password_reset_complete"))
+
+    def test_verified_session_expires_before_the_password_is_set(self):
+        code = self._request_code()
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+        PasswordResetCode.objects.filter(user=self.user).update(
+            consumed_at=timezone.now() - timedelta(minutes=11)
+        )
+
+        response = self._post_new_password()
+
+        self.assertRedirects(response, reverse("password_reset"))
+        self._assert_password_unchanged()
+
+    def test_verified_code_cannot_be_used_from_another_browser(self):
+        code = self._request_code()
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+        other = self.client_class()
+        session = other.session
+        session["password_reset_username"] = self.user.username
+        session.save()
+
+        response = other.post(reverse("password_reset_verify"), {"code": code})
+
+        self.assertRedirects(response, reverse("password_reset"))
+
+    def test_back_to_code_page_after_verifying_goes_forward_again(self):
+        code = self._request_code()
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+
+        response = self.client.get(reverse("password_reset_verify"))
+
+        self.assertRedirects(response, reverse("password_reset_new_password"))
+
+    def test_finished_reset_cannot_be_repeated(self):
+        code = self._request_code()
+        self.client.post(reverse("password_reset_verify"), {"code": code})
+        self._post_new_password()
+
+        response = self._post_new_password()
+
+        self.assertRedirects(response, reverse("password_reset"))
 
     def test_unknown_username_does_not_error_and_sends_no_mail(self):
         response = self.client.post(reverse("password_reset"), {"username": "nobody"})
@@ -193,36 +286,15 @@ class PasswordResetFlowTests(TestCase):
         wrong_code = "000000" if code != "000000" else "111111"
 
         for _ in range(4):
-            response = self.client.post(
-                reverse("password_reset_verify"),
-                {
-                    "code": wrong_code,
-                    "new_password1": "brand-new-passw0rd",
-                    "new_password2": "brand-new-passw0rd",
-                },
-            )
+            response = self.client.post(reverse("password_reset_verify"), {"code": wrong_code})
             self.assertEqual(response.status_code, 200)
 
-        response = self.client.post(
-            reverse("password_reset_verify"),
-            {
-                "code": wrong_code,
-                "new_password1": "brand-new-passw0rd",
-                "new_password2": "brand-new-passw0rd",
-            },
-        )
+        response = self.client.post(reverse("password_reset_verify"), {"code": wrong_code})
         self.assertRedirects(response, reverse("password_reset"))
         self.assertFalse(PasswordResetCode.objects.filter(user=self.user).exists())
 
         # The real code no longer works either -- it was deleted once attempts ran out.
-        response = self.client.post(
-            reverse("password_reset_verify"),
-            {
-                "code": code,
-                "new_password1": "brand-new-passw0rd",
-                "new_password2": "brand-new-passw0rd",
-            },
-        )
+        response = self.client.post(reverse("password_reset_verify"), {"code": code})
         self.assertRedirects(response, reverse("password_reset"))
         self.assertFalse(self.client.login(username="resetfarmer", password="brand-new-passw0rd"))
 
@@ -233,14 +305,7 @@ class PasswordResetFlowTests(TestCase):
             expires_at=timezone.now() - timedelta(minutes=1)
         )
 
-        response = self.client.post(
-            reverse("password_reset_verify"),
-            {
-                "code": code,
-                "new_password1": "brand-new-passw0rd",
-                "new_password2": "brand-new-passw0rd",
-            },
-        )
+        response = self.client.post(reverse("password_reset_verify"), {"code": code})
         self.assertRedirects(response, reverse("password_reset"))
         self.assertFalse(self.client.login(username="resetfarmer", password="brand-new-passw0rd"))
 

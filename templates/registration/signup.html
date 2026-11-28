@@ -6,7 +6,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% translate "Sign up" %} — ItikCare</title>
-    <link rel="stylesheet" href="{% static 'dist/output.css' %}">
+    <link rel="stylesheet" href="{% static 'dist/output.css' %}{% if not use_hashed_static %}?v={% now 'U' %}{% endif %}">
     {% include 'includes/duck_loader.html' %}
     {% include 'includes/feedback_assets.html' %}
     <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
@@ -156,8 +156,8 @@
         </div>
     </div>
 
-    <dialog id="signup-confirm-modal" class="fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 m-0 p-0 border-0 rounded-2xl bg-transparent w-[90vw] max-w-sm">
-        <div class="bg-white rounded-2xl p-6 shadow-2xl">
+    <dialog id="signup-confirm-modal" class="is-open fixed top-1/2 left-1/2 m-0 p-0 border-0 rounded-xl bg-transparent w-[90vw] max-w-sm">
+        <div class="bg-white rounded-xl p-6 shadow-2xl">
             <h2 class="text-lg font-bold text-gray-900 mb-2">{% translate "Create this account?" %}</h2>
             <dl class="text-sm mb-4 space-y-1.5">
                 <div class="flex gap-2"><dt class="text-gray-500 shrink-0">{% translate "Full name:" %}</dt><dd id="signup-confirm-full-name" class="font-medium text-gray-900 break-all"></dd></div>

@@ -16,6 +16,7 @@ MIN_STEPS = 6
 
 df = pd.read_csv(HERE.parents[1] / "ItikCareDataSet.csv", parse_dates=["Date"])
 flagged = set()
+saved = {"runs": [], "targets": {}}  # written to straight_runs.json for build_docx.py
 for period, seg in df.groupby("Caging_Period"):
     step = seg[EGG].diff().to_numpy()
     i = 1
@@ -30,6 +31,10 @@ for period, seg in df.groupby("Caging_Period"):
         if j - i + 1 >= MIN_STEPS and (step[i:j + 1] != 0).all():
             run = seg.iloc[i - 1:j + 1]
             flagged.update(run.Date.dt.strftime("%Y-%m-%d"))
+            saved["runs"].append({
+                "from": str(run.Date.iloc[0].date()), "to": str(run.Date.iloc[-1].date()),
+                "days": len(run), "eggs_from": int(run[EGG].iloc[0]), "eggs_to": int(run[EGG].iloc[-1]),
+            })
             print(f"period {period}: {run.Date.iloc[0].date()} to {run.Date.iloc[-1].date()} "
                   f"({len(run)} days), eggs {run[EGG].iloc[0]} to {run[EGG].iloc[-1]}")
             i = j + 1
@@ -42,7 +47,14 @@ for horizon, target in results["targets"].items():
     straight = np.array([row["date"] in flagged for row in target["test"]])
     actual = np.array([row["actual"] for row in target["test"]])
     print(f"{horizon}: {straight.sum()} of {len(straight)} test days are in straight runs")
+    saved["targets"][horizon] = {"straight_test_days": int(straight.sum()),
+                                 "other_test_days": int((~straight).sum()), "mae": {}}
     for name in ("real_level", "hybrid_level", "persistence"):
         error = np.abs(actual - np.array(target["runs"][name]["predictions"]))
+        saved["targets"][horizon]["mae"][name] = {
+            "straight": float(error[straight].mean()), "other": float(error[~straight].mean())}
         print(f"   {name:13s} MAE on straight days {error[straight].mean():6.2f} | "
               f"other days {error[~straight].mean():6.2f}")
+
+saved["days_in_runs"], saved["total_days"] = len(flagged), len(df)
+(HERE / "straight_runs.json").write_text(json.dumps(saved, indent=1), encoding="utf-8")
