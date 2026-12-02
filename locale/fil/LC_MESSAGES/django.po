@@ -298,8 +298,8 @@ msgstr "Sine-save ang iyong tala at ina-update ang pagtataya…"
 msgid "Confirm &amp; Save"
 msgstr "Kumpirmahin at I-save"
 
-msgid "Historical weather for this date:"
-msgstr "Naitalang panahon sa petsang ito:"
+msgid "Average weather for this date:"
+msgstr "Karaniwang panahon sa petsang ito:"
 
 msgid "Not filled in yet — accept it, or type your own reading."
 msgstr "Hindi pa nailalagay — tanggapin ito, o i-type ang sarili mong sukat."
@@ -1714,3 +1714,84 @@ msgstr "Hindi ito gumana. Suriin ang iyong internet at subukang muli."
 
 msgid "Test notification sent. It should appear in a few seconds."
 msgstr "Naipadala na ang pansubok na abiso. Lalabas ito sa loob ng ilang segundo."
+
+msgid "Hide"
+msgstr "Itago"
+
+msgid "Show"
+msgstr "Ipakita"
+
+msgid "Daily Records"
+msgstr "Pang-araw-araw na Tala"
+
+msgid "Summary &amp; Charts"
+msgstr "Buod at mga Tsart"
+
+msgid "Newer"
+msgstr "Mas bago"
+
+msgid "Older"
+msgstr "Mas luma"
+
+msgid "eggs/day"
+msgstr "itlog/araw"
+
+msgid "g/bird"
+msgstr "g/ibon"
+
+#, python-format
+msgid "Showing %(start)s–%(end)s of %(total)s"
+msgstr "Ipinapakita ang %(start)s–%(end)s sa %(total)s"
+
+#, python-format
+msgid "Page %(n)s of %(total)s"
+msgstr "Pahina %(n)s sa %(total)s"
+
+# ---- First-login guided tour ----
+msgid "Skip tour"
+msgstr "Laktawan ang tour"
+
+msgid "Back"
+msgstr "Bumalik"
+
+msgid "Welcome to ItikCare!"
+msgstr "Maligayang pagdating sa ItikCare!"
+
+msgid "Let's take a quick look around so you know where everything is. It takes less than a minute."
+msgstr "Silipin natin sandali ang paligid para alam mo kung nasaan ang lahat. Wala pang isang minuto ito."
+
+msgid "Your home base: today's weather, your latest egg forecast and the most urgent recommendation at a glance."
+msgstr "Ang iyong pangunahing pahina: lagay ng panahon ngayon, pinakabagong pagtataya ng itlog, at pinakamahalagang rekomendasyon sa isang tingin."
+
+msgid "Record each day's eggs, feed and flock details here. The more days you log, the better your forecasts get."
+msgstr "Itala dito ang itlog, pakain, at detalye ng kawan bawat araw. Habang dumarami ang naitala mo, gumaganda ang mga pagtataya."
+
+msgid "See the predicted egg yield for the next days, plus plain-language advice on what to do and why."
+msgstr "Tingnan ang inaasahang ani ng itlog sa mga susunod na araw, kasama ang payo kung ano ang gagawin at bakit."
+
+msgid "Review or correct your past entries. Every change is kept in a history, so your data is never silently overwritten."
+msgstr "Suriin o itama ang mga dating tala. Naitatago sa kasaysayan ang bawat pagbabago, kaya hindi basta nabubura ang iyong datos."
+
+msgid "Reminders and things that need your attention show up here."
+msgstr "Dito lumalabas ang mga paalala at mga bagay na kailangan ng iyong pansin."
+
+msgid "Your account"
+msgstr "Iyong account"
+
+msgid "Update your name, farm address and photo, or install ItikCare on your phone."
+msgstr "Baguhin ang iyong pangalan, address ng bukid, at larawan, o i-install ang ItikCare sa iyong telepono."
+
+msgid "Ready to start your itik journey?"
+msgstr "Handa ka na bang simulan ang iyong itik journey?"
+
+msgid "Step {n} of {total}"
+msgstr "Hakbang {n} ng {total}"
+
+msgid "Start the tour"
+msgstr "Simulan ang tour"
+
+msgid "Let's go!"
+msgstr "Tara na!"
+
+msgid "Next"
+msgstr "Susunod"

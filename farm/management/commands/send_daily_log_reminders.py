@@ -93,7 +93,7 @@ class Command(BaseCommand):
         )
         # No request here, so the link comes from settings.SITE_URL (omitted if unset)
         log_url = f"{settings.SITE_URL}{reverse('log_daily_data')}" if settings.SITE_URL else ""
-        context = {"user": owner, "flock": flock, "log_url": log_url}
+        context = {"user": owner, "flock": flock, "log_url": log_url, "site_url": settings.SITE_URL}
         send_mail(
             subject,
             render_to_string("farm/daily_log_reminder_email.txt", context),

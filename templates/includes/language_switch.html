@@ -11,7 +11,15 @@ Pass `compact=True` for the small pill used on the green login/signup cards.
     {% csrf_token %}
     <input type="hidden" name="next" value="{{ request.get_full_path }}">
     <input type="hidden" name="language" value="{% if current_lang == 'fil' %}en{% else %}fil{% endif %}">
-    {% if compact %}
+    {% if compact and light %}
+    {# Light-background pill, used on the split-screen login/signup pages (registration/auth_base.html). #}
+    <button type="submit"
+            class="inline-flex rounded-md border border-gray-300 bg-white text-xs font-semibold overflow-hidden"
+            aria-label="{% if current_lang == 'fil' %}Switch to English{% else %}Lumipat sa Filipino{% endif %}">
+        <span class="px-3 py-2 lg:py-1.5 {% if current_lang != 'fil' %}bg-gray-900 text-white{% else %}text-gray-500{% endif %}">EN</span>
+        <span class="px-3 py-2 lg:py-1.5 {% if current_lang == 'fil' %}bg-gray-900 text-white{% else %}text-gray-500{% endif %}">FIL</span>
+    </button>
+    {% elif compact %}
     <button type="submit"
             class="inline-flex rounded-full border border-emerald-600 text-xs font-semibold overflow-hidden"
             aria-label="{% if current_lang == 'fil' %}Switch to English{% else %}Lumipat sa Filipino{% endif %}">
@@ -20,7 +28,7 @@ Pass `compact=True` for the small pill used on the green login/signup cards.
     </button>
     {% else %}
     <button type="submit"
-            class="w-full flex items-center justify-between gap-3 px-4 py-2 rounded-full text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
+            class="w-full min-h-11 flex items-center justify-between gap-3 px-4 py-2 rounded-xl text-sm font-medium text-gray-700 hover:bg-emerald-50 hover:text-emerald-700 transition-colors"
             {# Each label is written in its own language, so it's readable whichever one is active. #}
             aria-label="{% if current_lang == 'fil' %}Switch to English{% else %}Lumipat sa Filipino{% endif %}">
         <span class="flex items-center gap-3">
@@ -28,9 +36,12 @@ Pass `compact=True` for the small pill used on the green login/signup cards.
             <svg class="w-5 h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="m10.5 21 5.25-11.25L21 21m-9-3h7.5M3 5.621a48.474 48.474 0 0 1 6-.371m0 0c1.12 0 2.233.038 3.334.114M9 5.25V3m3.334 2.364C11.176 10.658 7.69 15.08 3 17.502m9.334-12.138c.896.061 1.785.147 2.666.257m-4.589 8.495a18.023 18.023 0 0 1-3.827-5.802"/></svg>
             {% translate "Language" %}
         </span>
-        <span class="inline-flex rounded-full border border-gray-200 text-xs font-semibold overflow-hidden">
-            <span class="px-2 py-0.5 {% if current_lang != 'fil' %}bg-emerald-700 text-white{% else %}text-gray-500{% endif %}">EN</span>
-            <span class="px-2 py-0.5 {% if current_lang == 'fil' %}bg-emerald-700 text-white{% else %}text-gray-500{% endif %}">FIL</span>
+        {# Same fixed-width, centred slot as the Night mode switch, so both rows line up in light and dark #}
+        <span class="w-24 flex justify-center shrink-0">
+            <span class="inline-flex w-full rounded-full border border-gray-300 text-xs font-semibold overflow-hidden text-center">
+                <span class="flex-1 py-1 {% if current_lang != 'fil' %}bg-emerald-700 text-white{% else %}text-gray-500{% endif %}">EN</span>
+                <span class="flex-1 py-1 {% if current_lang == 'fil' %}bg-emerald-700 text-white{% else %}text-gray-500{% endif %}">FIL</span>
+            </span>
         </span>
     </button>
     {% endif %}

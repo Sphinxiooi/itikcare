@@ -100,6 +100,25 @@ def signup(request):
     return render(request, "registration/signup.html", {"form": form})
 
 
+# ---------- first-login tour ----------
+@login_required
+@require_POST
+def complete_onboarding(request):
+    """Mark the guided tour as finished/skipped, then send the farmer into the system.
+
+    Lands on Flock Profile when no flock is registered yet (nothing else works
+    without one), otherwise on the dashboard.
+    """
+    user = request.user
+    if user.onboarding_completed_at is None:
+        user.onboarding_completed_at = timezone.now()
+        user.save(update_fields=["onboarding_completed_at"])
+    from farm.services import get_active_flock
+
+    target = "dashboard" if get_active_flock(user) else "flock_profile"
+    return redirect(target)
+
+
 # ---------- account settings ----------
 @login_required
 def account_settings(request):
@@ -294,7 +313,11 @@ def request_reset_code(request):
                             render_to_string("registration/password_reset_subject.txt").splitlines()
                         )
                         # Plain-text body plus an HTML alternative
-                        email_context = {"user": user, "code": code}
+                        email_context = {
+                            "user": user,
+                            "code": code,
+                            "site_url": settings.SITE_URL,  # lets the email show the logo
+                        }
                         send_mail(
                             subject,
                             render_to_string("registration/password_reset_email.txt", email_context),

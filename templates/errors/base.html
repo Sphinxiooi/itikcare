@@ -1,0 +1,50 @@
+{% load static %}
+{% load i18n %}
+{% comment %}
+Shared friendly error page (400, 403, 403 CSRF, 404, 429 rate limit, 500).
+Keep it self-contained: the 500 page renders when the app itself is broken, so it
+only relies on static files and translations -- no context data or other includes.
+
+Child templates fill:
+  title    - <title> and the heading
+  message  - one or two plain sentences, no technical jargon
+  hint     - optional "what to do next" line
+  actions  - optional extra buttons (a "Back to ItikCare" button is always shown)
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% include "includes/font_head.html" %}
+    <title>{% block title %}{% endblock %} — ItikCare</title>
+    <link rel="stylesheet" href="{% static 'dist/output.css' %}">
+    <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+</head>
+<body class="min-h-screen flex items-center justify-center px-4 py-8"
+      style="background-image: linear-gradient(rgba(6,78,59,0.55), rgba(6,78,59,0.55)), url('{% static 'images/hero-ducks.jpg' %}'); background-size: cover; background-position: center; background-attachment: fixed;">
+    <main class="w-full max-w-md bg-white rounded-3xl shadow-xl overflow-hidden text-center">
+        <div class="bg-emerald-800 px-6 py-5">
+            <div class="flex items-center justify-center gap-3">
+                <img src="{% static 'images/logo-mark.png' %}" alt="" class="w-10 h-10 rounded-lg">
+                <span class="leading-tight text-left">
+                    <span class="block text-xl font-bold text-white">ItikCare</span>
+                    <span class="block text-xs font-medium text-emerald-100 -mt-1">{% translate "Egg Yield Forecasting" %}</span>
+                </span>
+            </div>
+        </div>
+
+        <div class="px-6 sm:px-8 py-8">
+            <h1 class="text-2xl font-bold text-gray-800">{% block heading %}{% block title_h %}{% endblock %}{% endblock %}</h1>
+            <p class="mt-3 text-base text-gray-600">{% block message %}{% endblock %}</p>
+            {% block hint %}{% endblock %}
+
+            <div class="mt-7 flex flex-col sm:flex-row gap-3 justify-center">
+                {% block actions %}{% endblock %}
+                <a href="/" class="inline-flex items-center justify-center rounded-xl bg-emerald-700 hover:bg-emerald-800 px-5 py-3 text-sm font-semibold text-white">{% translate "Back to ItikCare" %}</a>
+            </div>
+        </div>
+    </main>
+</body>
+</html>

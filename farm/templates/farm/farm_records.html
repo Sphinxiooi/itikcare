@@ -10,6 +10,55 @@
 {% block content %}
 <script>
 (function () {
+    // Collapsible cards (Summary & Charts, Daily Records). Open/closed state is
+    // remembered per browser; storage failures just fall back to the default.
+    // Runs after parse: this script sits above the cards in the markup.
+    function initCollapsibles() {
+    document.querySelectorAll("[data-collapsible]").forEach(function (card) {
+        const key = "farmRecordsOpen_" + card.dataset.collapsible;
+        const btn = card.querySelector("[data-collapse-toggle]");
+        const body = document.getElementById(btn.getAttribute("aria-controls"));
+        const label = btn.querySelector("[data-toggle-label]");
+        const arrow = btn.querySelector("[data-toggle-arrow]");
+        const collapsedOnly = btn.querySelector("[data-collapsed-only]");
+        const labels = { show: "{{ _("Show")|escapejs }}", hide: "{{ _("Hide")|escapejs }}" };
+
+        function setOpen(open, persist) {
+            btn.setAttribute("aria-expanded", String(open));
+            body.dataset.open = String(open);
+            body.inert = !open;   // closed content is not focusable or readable by assistive tech
+            label.textContent = open ? labels.hide : labels.show;
+            if (collapsedOnly) collapsedOnly.classList.toggle("hidden", open);
+            if (collapsedOnly && !open) collapsedOnly.classList.add("sm:flex");
+            if (collapsedOnly && open) collapsedOnly.classList.remove("sm:flex");
+            if (persist) { try { localStorage.setItem(key, open ? "1" : "0"); } catch (e) {} }
+            // Charts built while hidden have no size; re-measure on reveal.
+            if (open && window.Chart) {
+                body.querySelectorAll("canvas").forEach(function (c) {
+                    const chart = Chart.getChart(c);
+                    if (chart) chart.resize();
+                });
+            }
+        }
+
+        let open = card.dataset.defaultOpen === "true";
+        try {
+            const saved = localStorage.getItem(key);
+            if (saved !== null) open = saved === "1";
+        } catch (e) {}
+        setOpen(open, false);
+        btn.addEventListener("click", function () {
+            setOpen(btn.getAttribute("aria-expanded") !== "true", true);
+        });
+    });
+    }
+    window.__initCollapsibles = initCollapsibles;
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", initCollapsibles);
+    } else {
+        initCollapsibles();
+    }
+
     // Changing a filter re-submits the GET form to a new URL, which is a full
     // navigation -- the browser can't auto-restore scroll position across that
     // like it does for back/forward, so we do it ourselves via sessionStorage.
@@ -35,7 +84,7 @@
     });
 })();
 </script>
-<div class="bg-white border border-gray-200 rounded-xl p-6">
+<div id="recordsRoot" class="bg-white border border-gray-200 rounded-xl p-6 transition-opacity">
     <div class="flex flex-wrap justify-between items-start gap-3 mb-4">
         <div>
             <h1 class="text-2xl font-bold text-gray-900">{% translate "Farm Records" %}</h1>
@@ -45,7 +94,7 @@
             <form method="get" class="flex flex-wrap items-center gap-2">
                 {% if flock_choices %}
                 <label for="flock" class="text-sm text-gray-500">{% translate "Flock Number" %}</label>
-                <select id="flock" name="flock" onchange="window.__saveScrollPos && window.__saveScrollPos(); this.form.submit()"
+                <select id="flock" name="flock" data-records-filter
                         class="text-sm border border-gray-300 rounded-md px-2.5 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-600">
                     {% for value, label in flock_choices.items %}
                     <option value="{{ value }}" {% if value == selected_flock_id %}selected{% endif %}>{{ label }}</option>
@@ -53,7 +102,7 @@
                 </select>
 
                 <label for="month" class="text-sm text-gray-500">{% translate "Month" %}</label>
-                <select id="month" name="month" onchange="window.__saveScrollPos && window.__saveScrollPos(); this.form.submit()"
+                <select id="month" name="month" data-records-filter
                         class="text-sm border border-gray-300 rounded-md px-2.5 py-2 text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-600">
                     {% for value, label in month_choices.items %}
                     <option value="{{ value }}" {% if value == selected_month %}selected{% endif %}>{{ label }}</option>
@@ -68,6 +117,27 @@
     </div>
 
     {% if records_charts_available %}
+    {% comment %}
+    Summary & Charts is a collapsible card, closed by default so the records
+    table is what the farmer sees first. When closed, the header shows the three
+    headline averages inline (sm and up). State is remembered per browser.
+    {% endcomment %}
+    <section class="border border-gray-200 rounded-xl mb-4 bg-white" data-collapsible="summary" data-default-open="false">
+        <button type="button" data-collapse-toggle aria-expanded="false" aria-controls="summaryBody"
+                class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+            <span class="flex items-center gap-2 text-sm font-bold text-gray-900">{% icon "trending-up" "w-4 h-4 text-emerald-700" %} {% translate "Summary &amp; Charts" %}</span>
+            <span class="flex items-center gap-4 text-xs text-gray-500">
+                <span data-collapsed-only class="hidden sm:flex items-center gap-3">
+                    <span><strong class="text-gray-900">{{ avg_egg_yield|floatformat:0 }}</strong> {% translate "eggs/day" %}</span>
+                    <span><strong class="text-gray-900">{{ avg_feed_per_bird }}</strong> {% translate "g/bird" %}</span>
+                    <span><strong class="text-gray-900">{{ avg_temperature }}°C</strong> / {{ avg_humidity }}%</span>
+                </span>
+                <span class="text-emerald-700 font-medium whitespace-nowrap"><span data-toggle-label>{% translate "Show" %}</span> <span data-toggle-arrow aria-hidden="true">▼</span></span>
+            </span>
+        </button>
+        <div id="summaryBody" class="collapse-body" data-open="false"><div class="collapse-inner"><div class="px-4 pb-4">
+        {# Chart data lives in the markup so charts can be redrawn after an in-place swap. #}
+        <script type="application/json" id="recordsChartData">{"labels": {{ records_chart_labels_json|safe }}, "egg": {{ records_chart_egg_yield_json|safe }}, "feed": {{ records_chart_feed_per_bird_json|safe }}, "temp": {{ records_chart_temperature_json|safe }}, "hum": {{ records_chart_humidity_json|safe }}}</script>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <div class="relative bg-white border border-gray-200 rounded-xl p-4 transition duration-200 ease-out motion-safe:hover:scale-110 hover:shadow-lg hover:z-10">
             <p class="text-xs font-medium text-gray-500 uppercase tracking-wide flex items-center gap-1">{% icon "egg" "w-3.5 h-3.5" %} {% translate "Avg. Daily Egg Yield" %}</p>
@@ -123,7 +193,7 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-6">
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div class="bg-gray-50 border border-gray-200 rounded-xl p-4">
             <h2 class="text-sm font-bold text-gray-900 mb-3">{% translate "Egg Yield &amp; Feed per Bird" %}</h2>
             <canvas id="recordsMainChart" height="220"></canvas>
@@ -133,9 +203,20 @@
             <canvas id="recordsEnvChart" height="220"></canvas>
         </div>
     </div>
+        </div></div></div>
+    </section>
     {% endif %}
 
     {% if logs %}
+    <section class="border border-gray-200 rounded-xl bg-white" data-collapsible="records" data-default-open="true">
+        <button type="button" data-collapse-toggle aria-expanded="true" aria-controls="recordsBody"
+                class="w-full flex items-center justify-between gap-3 px-4 py-3 text-left rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600">
+            <span class="flex items-center gap-2 text-sm font-bold text-gray-900">{% icon "calendar" "w-4 h-4 text-emerald-700" %} {% translate "Daily Records" %}
+                <span class="text-xs font-medium text-emerald-700 bg-emerald-50 rounded-full px-2 py-0.5">{{ page_obj.paginator.count }}</span>
+            </span>
+            <span class="text-xs text-emerald-700 font-medium whitespace-nowrap"><span data-toggle-label>{% translate "Hide" %}</span> <span data-toggle-arrow aria-hidden="true">▼</span></span>
+        </button>
+        <div id="recordsBody" class="collapse-body" data-open="true"><div class="collapse-inner"><div class="px-4 pb-4">
     {% comment %}
     Below md, this table has 8 columns and no realistic width budget on a phone
     screen (main content is viewport minus padding, no sidebar offset yet) --
@@ -143,8 +224,8 @@
     with stacked label/value pairs instead. The table markup further down is
     unchanged and takes over at md and up, where there's room for it.
     {% endcomment %}
-    <div class="md:hidden space-y-3">
-        {% for log in logs %}
+    <div class="lg:hidden space-y-3">
+        {% for log in page_logs %}
         <div class="border border-gray-200 rounded-xl p-4">
             <div class="flex justify-between items-start gap-3 mb-3">
                 <p class="font-semibold text-gray-900">{{ log.date }}</p>
@@ -196,7 +277,7 @@
         {% endfor %}
     </div>
 
-    <div class="hidden md:block overflow-x-auto">
+    <div class="hidden lg:block overflow-x-auto">
         <table class="w-full text-sm text-left">
             <thead class="bg-emerald-700 text-white">
                 <tr>
@@ -211,7 +292,7 @@
                 </tr>
             </thead>
             <tbody>
-                {% for log in logs %}
+                {% for log in page_logs %}
                 <tr class="border-b border-gray-100 last:border-0">
                     <td class="py-2.5 px-3">{{ log.date }}</td>
                     <td class="py-2.5 px-3 text-center">{{ log.egg_count }}</td>
@@ -244,6 +325,26 @@
             </tbody>
         </table>
     </div>
+
+    {% comment %}Pager links carry the current flock/month; JS swaps them in place, plain navigation is the fallback.{% endcomment %}
+    <div class="flex flex-wrap items-center justify-between gap-3 mt-4 text-xs text-gray-500">
+        <p>{% blocktranslate with start=page_obj.start_index end=page_obj.end_index total=page_obj.paginator.count %}Showing {{ start }}–{{ end }} of {{ total }}{% endblocktranslate %}</p>
+        <div class="flex items-center gap-3">
+            {% if page_obj.has_previous %}
+            <a data-records-nav href="?flock={{ selected_flock_id }}&month={{ selected_month }}&page={{ page_obj.previous_page_number }}" class="border border-gray-300 rounded-md px-3 py-1.5 text-gray-700 hover:bg-gray-50">‹ {% translate "Newer" %}</a>
+            {% else %}
+            <span class="border border-gray-200 rounded-md px-3 py-1.5 text-gray-300">‹ {% translate "Newer" %}</span>
+            {% endif %}
+            <span class="font-medium text-gray-900">{% blocktranslate with n=page_obj.number total=page_obj.paginator.num_pages %}Page {{ n }} of {{ total }}{% endblocktranslate %}</span>
+            {% if page_obj.has_next %}
+            <a data-records-nav href="?flock={{ selected_flock_id }}&month={{ selected_month }}&page={{ page_obj.next_page_number }}" class="border border-gray-300 rounded-md px-3 py-1.5 text-emerald-700 font-medium hover:bg-gray-50">{% translate "Older" %} ›</a>
+            {% else %}
+            <span class="border border-gray-200 rounded-md px-3 py-1.5 text-gray-300">{% translate "Older" %} ›</span>
+            {% endif %}
+        </div>
+    </div>
+        </div></div></div>
+    </section>
     {% else %}
     {% if selected_month == "all" %}
     {% include "includes/empty_state_logging.html" with icon="egg" title=_("No farm records yet") why=_("Nothing has been logged for this flock, so there is nothing to list. Your first daily log will appear here.") %}
@@ -254,7 +355,6 @@
     {% endif %}
 </div>
 
-{% if records_charts_available %}
 {% comment %}
 "Humidity (%)" goes through {% translate ... as %} rather than _() because Django
 doubles "%" in template-literal msgids and only the translate tag turns "%%" back
@@ -263,12 +363,16 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
 {% translate "Humidity (%)" as humidity_pct_label %}
 <script>
 (function () {
+    function render() {
+    const dataEl = document.getElementById("recordsChartData");
+    if (!dataEl || !window.Chart) return;
+    const D = JSON.parse(dataEl.textContent);
     // Chart.js doesn't honor prefers-reduced-motion on its own -- disabling the
     // entrance animation explicitly here mirrors the reduced-motion override
     // already applied to modal transitions in static/src/input.css.
     const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const chartAnimation = prefersReducedMotion ? false : { duration: 600 };
-    const labels = {{ records_chart_labels_json|safe }};
+    const labels = D.labels;
     // Dot markers become visual noise once "All" months packs in a long history
     // of daily points -- shrink them to 0 past ~60 points so the chart reads as
     // a clean line instead of a dot-chain, while short ranges keep visible dots.
@@ -310,9 +414,9 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
         });
     }
 
-    sparkline("sparkEggYield", {{ records_chart_egg_yield_json|safe }}, "#047857");
-    sparkline("sparkFeed", {{ records_chart_feed_per_bird_json|safe }}, "#d97706");
-    sparkline("sparkTemp", {{ records_chart_temperature_json|safe }}, "#ea580c");
+    sparkline("sparkEggYield", D.egg, "#047857");
+    sparkline("sparkFeed", D.feed, "#d97706");
+    sparkline("sparkTemp", D.temp, "#ea580c");
 
     new Chart(document.getElementById("recordsMainChart"), {
         type: "line",
@@ -321,7 +425,7 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
             datasets: [
                 {
                     label: "{{ _("Egg yield")|escapejs }}",
-                    data: {{ records_chart_egg_yield_json|safe }},
+                    data: D.egg,
                     borderColor: "#047857",
                     backgroundColor: "#047857",
                     borderWidth: 2,
@@ -332,7 +436,7 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
                 },
                 {
                     label: "{{ _("Feed per bird (g/day)")|escapejs }}",
-                    data: {{ records_chart_feed_per_bird_json|safe }},
+                    data: D.feed,
                     borderColor: "#d97706",
                     backgroundColor: "#d97706",
                     borderWidth: 2,
@@ -365,7 +469,7 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
             datasets: [
                 {
                     label: "{{ _("Temperature (°C)")|escapejs }}",
-                    data: {{ records_chart_temperature_json|safe }},
+                    data: D.temp,
                     borderColor: "#ea580c",
                     backgroundColor: "#ea580c",
                     borderWidth: 2,
@@ -376,7 +480,7 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
                 },
                 {
                     label: "{{ humidity_pct_label|escapejs }}",
-                    data: {{ records_chart_humidity_json|safe }},
+                    data: D.hum,
                     borderColor: "#0284c7",
                     backgroundColor: "#0284c7",
                     borderWidth: 2,
@@ -401,7 +505,79 @@ into "%" -- _() inside {{ }} would render "Humidity (%%)" in the chart legend.
             },
         },
     });
+    }
+    window.renderRecordsCharts = render;
+    render();
 })();
 </script>
-{% endif %}
+
+<script>
+(function () {
+    // In-place navigation for the pager and the flock/month filters: fetch the
+    // new page, swap the whole #recordsRoot card, then re-init collapsibles and
+    // charts. Any failure (network, expired session, odd response) falls back
+    // to an ordinary full-page navigation, so nothing depends on this working.
+    const rootEl = function () { return document.getElementById("recordsRoot"); };
+
+    function fullNavigate(url) {
+        if (window.__saveScrollPos) window.__saveScrollPos();
+        window.location.href = url;
+    }
+
+    async function load(url, push) {
+        const root = rootEl();
+        if (!root || !window.fetch || !window.DOMParser) { fullNavigate(url); return; }
+        root.setAttribute("aria-busy", "true");
+        root.classList.add("opacity-60");
+        try {
+            const resp = await fetch(url, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" });
+            if (!resp.ok) throw new Error("bad status");
+            const doc = new DOMParser().parseFromString(await resp.text(), "text/html");
+            const fresh = doc.getElementById("recordsRoot");
+            if (!fresh) throw new Error("not a records page");
+            if (window.Chart) {
+                root.querySelectorAll("canvas").forEach(function (c) {
+                    const chart = Chart.getChart(c);
+                    if (chart) chart.destroy();
+                });
+            }
+            root.innerHTML = fresh.innerHTML;
+            // Replay the short fade-in on the new table.
+            root.querySelectorAll("#recordsBody").forEach(function (el) {
+                el.classList.remove("records-swapped");
+                void el.offsetWidth;
+                el.classList.add("records-swapped");
+            });
+            if (push) history.pushState({ records: true }, "", url);
+            if (window.__initCollapsibles) window.__initCollapsibles();
+            if (window.renderRecordsCharts) window.renderRecordsCharts();
+        } catch (e) {
+            fullNavigate(url);
+            return;
+        } finally {
+            root.removeAttribute("aria-busy");
+            root.classList.remove("opacity-60");
+        }
+    }
+
+    // Delegated, so the handlers survive every swap of the card's contents.
+    document.addEventListener("click", function (event) {
+        const link = event.target.closest && event.target.closest("a[data-records-nav]");
+        if (!link || event.defaultPrevented || event.button !== 0) return;
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        load(link.href, true);
+    });
+
+    document.addEventListener("change", function (event) {
+        const select = event.target;
+        if (!select.matches || !select.matches("select[data-records-filter]") || !select.form) return;
+        const params = new URLSearchParams(new FormData(select.form));
+        load(window.location.pathname + "?" + params.toString(), true);
+    });
+
+    // Back/forward: re-load whatever the URL now says (without pushing history).
+    window.addEventListener("popstate", function () { load(window.location.href, false); });
+})();
+</script>
 {% endblock %}

@@ -26,6 +26,7 @@ urlpatterns = [
     path('accounts/google/callback/', accounts_views.google_callback, name='google_callback'),
     path('account/session/status/', session_views.session_status, name='session_status'),
     path('account/session/extend/', session_views.session_extend, name='session_extend'),
+    path('account/onboarding/complete/', accounts_views.complete_onboarding, name='complete_onboarding'),
     path('account/settings/', accounts_views.account_settings, name='account_settings'),
     path('account/delete/', accounts_views.delete_account, name='delete_account'),
     path(
@@ -62,3 +63,9 @@ urlpatterns += [
         {'document_root': settings.MEDIA_ROOT},
     ),
 ]
+
+# Friendly error pages instead of Django's bare defaults
+handler400 = 'itikcare.error_views.bad_request'
+handler403 = 'itikcare.error_views.permission_denied'
+handler404 = 'itikcare.error_views.page_not_found'
+handler500 = 'itikcare.error_views.server_error'

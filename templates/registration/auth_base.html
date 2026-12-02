@@ -1,0 +1,114 @@
+{% load static %}
+{% load i18n %}
+{% comment %}
+Shared split-screen layout for every page a farmer sees before the dashboard:
+login, signup and the password-reset steps. Photo panel on the left (desktop only,
+a short banner on phones), form panel on the right.
+
+Child templates fill these blocks:
+  title     - <title> text (without the "— ItikCare" suffix)
+  heading   - the <h1>
+  subtitle  - the grey line under the heading (optional)
+  content   - the form and anything else in the main column
+  footer    - the "switch to another page" link under the divider (optional)
+  scripts   - page-specific <script> tags (optional)
+{% endcomment %}
+<!DOCTYPE html>
+<html lang="{{ LANGUAGE_CODE|default:'en' }}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    {% include "includes/font_head.html" %}
+    <title>{% block title %}{% endblock %} — ItikCare</title>
+    <link rel="stylesheet" href="{% static 'dist/output.css' %}{% if not use_hashed_static %}?v={% now 'U' %}{% endif %}">
+    {% include 'includes/duck_loader.html' %}
+    {% include 'includes/feedback_assets.html' %}
+    <link rel="icon" type="image/png" href="{% static 'images/favicon.png' %}">
+    <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+    {% include 'includes/pwa_head.html' %}
+</head>
+<body class="min-h-dvh lg:h-dvh lg:overflow-hidden bg-[#f2f8f5] text-stone-900">
+    {# On desktop the whole screen is one fixed frame (no page scroll, the photo never moves). #}
+    <div class="relative min-h-dvh lg:min-h-0 lg:h-full lg:grid lg:grid-cols-2">
+
+        {# Language switch floats over the photo banner on phones, top-right of the form half on desktop. #}
+        <div class="auth-rise absolute top-4 right-4 sm:top-6 sm:right-8 lg:top-5 z-20" style="--d:.5s">
+            {% include 'includes/language_switch.html' with compact=True light=True %}
+        </div>
+
+        {# ── Photo panel ─ short banner on phones, full-height half on desktop ── #}
+        <aside class="auth-photo relative h-44 sm:h-56 lg:h-full overflow-hidden bg-stone-900">
+            {# Original-colour photo; only a faint top/bottom shade keeps the white logo/tagline readable. #}
+            <div class="auth-photo-img absolute inset-0 bg-cover bg-center"
+                 style="background-image: url('{% static 'images/hero-ducks.jpg' %}');"></div>
+            <div class="absolute inset-0 bg-gradient-to-b from-black/60 via-black/5 to-black/65 lg:from-black/35 lg:via-transparent lg:to-black/55"></div>
+            <a href="{% url 'login' %}" class="auth-rise absolute z-10 top-5 left-5 sm:top-8 sm:left-8 lg:top-12 lg:left-14 flex items-center gap-3" style="--d:.25s" aria-label="ItikCare">
+                <img src="{% static 'images/logo-mark.png' %}" alt="" class="w-10 h-10 rounded-lg">
+                <span class="leading-tight">
+                    <span class="block font-serif text-2xl text-white">ItikCare</span>
+                    <span class="block text-[11px] font-semibold tracking-widest uppercase text-white/70">{% translate "Egg Yield Forecasting" %}</span>
+                </span>
+            </a>
+            <p class="auth-rise lg:hidden absolute z-10 bottom-4 left-5 right-5 sm:left-8 font-serif text-lg sm:text-xl leading-tight text-white" style="--d:.4s">
+                {% translate "Web-Based Egg Yield Forecasting System" %}
+            </p>
+            <p class="auth-rise hidden lg:block absolute z-10 bottom-12 left-14 right-14 font-serif text-5xl xl:text-6xl leading-[1.05] text-white" style="--d:.4s">
+                {% translate "Web-Based Egg Yield Forecasting System" %}
+            </p>
+        </aside>
+
+        {# ── Form panel ─ never scrolls on a normal screen; scrolls invisibly only if the window is tiny ── #}
+        <main class="auth-panel relative flex flex-col px-5 sm:px-10 lg:px-12 py-6 lg:py-4 lg:h-full lg:overflow-y-auto no-scrollbar">
+
+            <div class="flex-1 flex items-center">
+                <div class="auth-body w-full {% block width %}max-w-md{% endblock %} mx-auto py-6 lg:py-4">
+                    <h1 class="auth-rise auth-heading font-serif text-3xl sm:text-4xl text-stone-900" style="--d:.2s">{% block heading %}{% endblock %}</h1>
+                    <p class="auth-rise auth-subtitle text-sm sm:text-base text-gray-600 mt-3 mb-8" style="--d:.28s">{% block subtitle %}{% endblock %}</p>
+
+                    {% if messages %}
+                    <div class="space-y-2 mb-5">
+                        {% for message in messages %}
+                        <div class="text-sm rounded-md px-4 py-2.5
+                            {% if message.tags == 'error' %}bg-red-50 text-red-800 border border-red-200
+                            {% else %}bg-emerald-50 text-emerald-800 border border-emerald-200{% endif %}">
+                            {{ message }}
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endif %}
+
+                    {# Each direct child of the form (and the Google block) rises in one after another. #}
+                    <div class="auth-stagger">
+                    {% block content %}{% endblock %}
+                    </div>
+
+                    {% block footer_wrap %}
+                    <div class="auth-rise auth-footer border-t border-gray-200 mt-8 pt-6 text-sm text-gray-600 text-center" style="--d:.85s">
+                        {% block footer %}{% endblock %}
+                    </div>
+                    {% endblock %}
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Show/hide toggle for any password field wrapped with a .password-toggle button.
+        document.querySelectorAll(".password-toggle").forEach(function (button) {
+            button.addEventListener("click", function () {
+                var input = document.getElementById(button.dataset.target);
+                if (!input) {
+                    return;
+                }
+                var willShow = input.type === "password";
+                input.type = willShow ? "text" : "password";
+                button.setAttribute("aria-pressed", String(willShow));
+                button.setAttribute("aria-label", willShow ? "{{ _("Hide password")|escapejs }}" : "{{ _("Show password")|escapejs }}");
+                button.querySelector(".eye-icon").classList.toggle("hidden", willShow);
+                button.querySelector(".eye-off-icon").classList.toggle("hidden", !willShow);
+            });
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

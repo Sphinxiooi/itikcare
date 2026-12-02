@@ -1,9 +1,23 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n itik_icons %}
 
 {% block title %}{% translate "Account Settings" %} — ItikCare{% endblock %}
 
 {% block content %}
 {% include "account/_settings_panel.html" %}
 {% include "account/_phone_app_card.html" %}
+{# Phones only: Logout lives here (the Menu sheet no longer has it). Same confirm pop-up as the desktop sidebar. #}
+<form method="post" action="{% url 'logout' %}" class="md:hidden max-w-3xl mt-6"
+      data-confirm="{% translate "You'll need to log in again to get back to your dashboard." %}"
+      data-confirm-title="{% translate "Log out of ItikCare?" %}"
+      data-confirm-label="{% translate "Log out" %}"
+      data-confirm-danger="true"
+      data-clear-drafts="1"
+      data-loader-text="{% translate "Signing you out…" %}">
+    {% csrf_token %}
+    <button type="submit" class="w-full flex items-center justify-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700 hover:bg-red-100 transition-colors">
+        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 9V5.25A2.25 2.25 0 0 0 13.5 3h-6a2.25 2.25 0 0 0-2.25 2.25v13.5A2.25 2.25 0 0 0 7.5 21h6a2.25 2.25 0 0 0 2.25-2.25V15M12 9l3 3-3 3m3-3H3"/></svg>
+        {% translate "Logout" %}
+    </button>
+</form>
 {% endblock %}

@@ -1,0 +1,7 @@
+{% extends "errors/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "We couldn't understand that request" %}{% endblock %}
+{% block heading %}{% translate "We couldn't understand that request" %}{% endblock %}
+{% block message %}{% translate "Something in the request didn't look right, so we couldn't open the page." %}{% endblock %}
+{% block hint %}<p class="mt-2 text-sm text-gray-500">{% translate "Please go back and try again." %}</p>{% endblock %}
+{% block actions %}<button type="button" onclick="history.length > 1 ? history.back() : (location.href=&#39;/&#39;)" class="inline-flex items-center justify-center rounded-xl border border-gray-300 hover:bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700">{% translate "Go back" %}</button>{% endblock %}

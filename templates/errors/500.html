@@ -1,0 +1,7 @@
+{% extends "errors/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Something went wrong on our side" %}{% endblock %}
+{% block heading %}{% translate "Something went wrong on our side" %}{% endblock %}
+{% block message %}{% translate "ItikCare ran into a problem and couldn't show this page. It's not something you did." %}{% endblock %}
+{% block hint %}<p class="mt-2 text-sm text-gray-500">{% translate "Wait a moment and try again. If you were saving a log, check Farm Records first so you don't enter it twice." %}</p>{% endblock %}
+{% block actions %}<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center rounded-xl border border-gray-300 hover:bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700">{% translate "Try again" %}</button>{% endblock %}

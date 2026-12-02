@@ -57,6 +57,7 @@ SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '0'))
 SESSION_COOKIE_AGE = int(os.environ.get('DJANGO_SESSION_AGE_SECONDS', 60 * 60 * 24 * 14))
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
+CSRF_FAILURE_VIEW = 'itikcare.error_views.csrf_failure'
 
 
 # ---------- forecasting ----------

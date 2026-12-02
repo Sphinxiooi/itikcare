@@ -3,6 +3,7 @@ from datetime import date
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Max
 from django.http import JsonResponse
@@ -202,6 +203,9 @@ def weather_for_date(request):
 
 
 # ---------- farm records ----------
+# Rows per page in the Daily Records table (the mockup shows 10).
+RECORDS_PAGE_SIZE = 10
+
 @login_required
 def farm_records(request):
     """List DailyLogs for a flock (default: active flock), filtered by month, with charts/summary."""
@@ -251,9 +255,15 @@ def farm_records(request):
             DailyLog.objects.filter(flock=selected_flock, date__year=prev_year, date__month=prev_month)
         )
 
+    # Charts/summary use every log in the selection; only the table is paged.
+    paginator = Paginator(logs, RECORDS_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
     context = {
         "active_nav": "records",
         "logs": logs,
+        "page_obj": page_obj,
+        "page_logs": page_obj.object_list,
         "flock_choices": flock_choices,
         "selected_flock_id": selected_flock_id,
         "month_choices": month_choices,

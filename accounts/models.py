@@ -105,6 +105,15 @@ class User(AbstractUser):
         "personal information. Null for accounts created before the notice existed.",
     )
 
+    onboarding_completed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the farmer finished (or skipped) the first-login guided tour "
+        "(templates/includes/onboarding_tour.html, static/js/itik-tour.js). Null means "
+        "the tour still has to be shown. Accounts that existed before the tour was "
+        "added are back-filled by migration 0011 so only brand-new accounts see it.",
+    )
+
     class Meta:
         verbose_name = "user"
         verbose_name_plural = "users"

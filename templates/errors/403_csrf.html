@@ -1,0 +1,7 @@
+{% extends "errors/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Your page expired" %}{% endblock %}
+{% block heading %}{% translate "Your page expired" %}{% endblock %}
+{% block message %}{% translate "The page was open for too long, or your browser blocked a security check, so nothing was saved." %}{% endblock %}
+{% block hint %}<p class="mt-2 text-sm text-gray-500">{% translate "Go back, refresh the page, and send it again." %}</p>{% endblock %}
+{% block actions %}<button type="button" onclick="history.length > 1 ? history.back() : (location.href=&#39;/&#39;)" class="inline-flex items-center justify-center rounded-xl border border-gray-300 hover:bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700">{% translate "Go back" %}</button>{% endblock %}

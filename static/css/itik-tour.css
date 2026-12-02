@@ -1,0 +1,50 @@
+/* First-login guided tour. Plain CSS (no Tailwind rebuild needed); behaviour in
+   static/js/itik-tour.js. The app toggles html.dark for night mode. */
+.itik-tour { position: fixed; inset: 0; z-index: 9000; }
+.itik-tour[hidden] { display: none; }
+
+/* Spotlight: a transparent box over the target whose huge shadow dims everything else.
+   With no target (welcome/final cards) it collapses to a plain full-screen dim. */
+.itik-tour__spot {
+    position: fixed; border-radius: 12px; pointer-events: none;
+    box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.62), 0 0 0 3px #34d399;
+    transition: top .2s ease, left .2s ease, width .2s ease, height .2s ease;
+}
+.itik-tour__spot--none { top: 50%; left: 50%; width: 0; height: 0; box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.62); }
+
+.itik-tour__card {
+    position: fixed; width: min(22rem, calc(100vw - 2rem)); padding: 1.25rem 1.25rem 1rem;
+    background: #fff; color: #1f2937; border-radius: 16px; box-shadow: 0 20px 50px rgb(0 0 0 / .35);
+    outline: none;
+}
+.itik-tour__card--center { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
+.itik-tour__progress { font-size: .75rem; font-weight: 600; color: #047857; margin: 0 0 .25rem; }
+.itik-tour__progress:empty { display: none; }
+.itik-tour__title { font-size: 1.125rem; font-weight: 700; margin: 0 0 .4rem; }
+.itik-tour__icon { display: block; width: 3.5rem; height: 3.5rem; border-radius: .9rem; margin: 0 auto .6rem; }
+.itik-tour__body[hidden] { display: none; }
+.itik-tour__body { font-size: .875rem; line-height: 1.5; color: #4b5563; margin: 0 0 1rem; }
+.itik-tour__actions { display: flex; align-items: center; gap: .5rem; }
+.itik-tour__card--center .itik-tour__actions { justify-content: center; flex-wrap: wrap; }
+.itik-tour__spacer { flex: 1; }
+.itik-tour__card--center .itik-tour__spacer { display: none; }
+.itik-tour button { font: inherit; font-size: .875rem; cursor: pointer; border-radius: 9999px; padding: .5rem 1.1rem; transition: background-color .15s ease, color .15s ease; }
+.itik-tour button[hidden] { display: none; }
+.itik-tour__next { background: #047857; color: #fff; border: 0; font-weight: 600; }
+.itik-tour__next:hover { background: #065f46; }
+.itik-tour__back { background: transparent; color: #374151; border: 1px solid #d1d5db; }
+.itik-tour__back:hover { background: #f3f4f6; }
+.itik-tour__skip { background: transparent; border: 0; color: #6b7280; padding-left: 0; padding-right: .5rem; }
+.itik-tour__skip:hover { color: #111827; text-decoration: underline; }
+.itik-tour button:focus-visible { outline: 3px solid #34d399; outline-offset: 2px; }
+.itik-tour__card--final .itik-tour__next { padding: .7rem 1.8rem; font-size: 1rem; }
+
+html.dark .itik-tour__card { background: #1f2a27; color: #e5e7eb; }
+html.dark .itik-tour__body { color: #b3bdb9; }
+html.dark .itik-tour__progress { color: #6ee7b7; }
+html.dark .itik-tour__back { color: #e5e7eb; border-color: #4b5563; }
+html.dark .itik-tour__back:hover { background: #2b3935; }
+html.dark .itik-tour__skip { color: #9ca3af; }
+html.dark .itik-tour__skip:hover { color: #f3f4f6; }
+
+@media (prefers-reduced-motion: reduce) { .itik-tour__spot, .itik-tour button { transition: none; } }

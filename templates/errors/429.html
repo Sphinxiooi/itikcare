@@ -1,0 +1,7 @@
+{% extends "errors/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Too many tries" %}{% endblock %}
+{% block heading %}{% translate "Too many tries" %}{% endblock %}
+{% block message %}{% translate "You've made too many requests in a short time." %}{% endblock %}
+{% block hint %}<p class="mt-2 text-sm text-gray-500">{% translate "Please wait a few minutes, then try again." %}</p>{% endblock %}
+{% block actions %}<button type="button" onclick="location.reload()" class="inline-flex items-center justify-center rounded-xl border border-gray-300 hover:bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700">{% translate "Try again" %}</button>{% endblock %}

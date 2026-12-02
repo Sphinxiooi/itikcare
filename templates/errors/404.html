@@ -1,0 +1,7 @@
+{% extends "errors/base.html" %}
+{% load i18n %}
+{% block title %}{% translate "We can't find that page" %}{% endblock %}
+{% block heading %}{% translate "We can't find that page" %}{% endblock %}
+{% block message %}{% translate "The page you're looking for doesn't exist or may have moved." %}{% endblock %}
+{% block hint %}<p class="mt-2 text-sm text-gray-500">{% translate "Check the address, or head back to the dashboard." %}</p>{% endblock %}
+{% block actions %}<button type="button" onclick="history.length > 1 ? history.back() : (location.href=&#39;/&#39;)" class="inline-flex items-center justify-center rounded-xl border border-gray-300 hover:bg-gray-50 px-5 py-3 text-sm font-semibold text-gray-700">{% translate "Go back" %}</button>{% endblock %}

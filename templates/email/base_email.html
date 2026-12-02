@@ -1,4 +1,6 @@
-{% comment %}
+{% load static %}{% comment %}
+Brand green #086348 comes from the logo (static/images/logo-mark.png). The logo needs an
+absolute URL, so it only shows when `site_url` (settings.SITE_URL) is in the context.
 Shared layout for every HTML email ItikCare sends (password reset, daily-log reminder).
 Email clients ignore <style> blocks and external CSS inconsistently (Gmail strips most
 of it, Outlook renders with Word's engine), so everything here is table-based with
@@ -20,35 +22,18 @@ Each email also ships a plain-text .txt twin, sent as the text/plain part.
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f0f5f3;">
     <tr>
       <td align="center" style="padding:32px 16px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px; background-color:#ffffff; border-radius:12px; overflow:hidden;">
 
           <tr>
-            <td align="center" style="padding:0 0 20px 0; font-family:Georgia, 'Times New Roman', serif; font-size:24px; font-weight:bold; letter-spacing:0.5px; color:#065f46;">
-              ItikCare
+            <td style="background-color:#086348; padding:18px 28px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:18px; font-weight:bold; color:#ffffff;">
+              {% if site_url %}<img src="{{ site_url }}{% static 'images/logo-mark.png' %}" width="32" height="32" alt="" style="display:inline-block; vertical-align:middle; border:0; border-radius:6px; margin-right:10px;">{% endif %}<span style="vertical-align:middle;">ItikCare</span>
             </td>
           </tr>
 
           <tr>
-            <td style="background-color:#ffffff; border:1px solid #d9e6e1; border-radius:14px; overflow:hidden;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="padding:36px 36px 32px 36px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; line-height:24px; color:#374151;">
-                    <h1 style="margin:0 0 20px 0; font-family:Georgia, 'Times New Roman', serif; font-size:22px; line-height:30px; font-weight:normal; color:#111827;">{% block heading %}{% endblock %}</h1>
-                    {% block content %}{% endblock %}
-                    <p style="margin:28px 0 0 0; color:#374151;">
-                      Warm regards,<br>
-                      <span style="color:#065f46; font-weight:600;">The ItikCare Team</span>
-                    </p>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
-
-          <tr>
-            <td align="center" style="padding:20px 24px 0 24px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#6b7280;">
-              Egg-yield forecasting and farm guidance for itik raisers.<br>
-              This is an automated message &mdash; replies to it aren't monitored.
+            <td style="padding:28px 28px 32px 28px; font-family:-apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:15px; line-height:24px; color:#374151;">
+              <h1 style="margin:0 0 16px 0; font-size:20px; line-height:28px; font-weight:bold; color:#111827;">{% block heading %}{% endblock %}</h1>
+              {% block content %}{% endblock %}
             </td>
           </tr>
 

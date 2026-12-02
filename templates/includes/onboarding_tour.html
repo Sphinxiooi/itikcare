@@ -1,0 +1,45 @@
+{% load static i18n %}
+{% comment %}
+First-login guided tour. Included at the end of base.html only for farmers who haven't
+finished it (User.onboarding_completed_at is null) -- or on any page opened with ?tour=1
+to replay it. Behaviour: static/js/itik-tour.js. Steps point at elements by CSS selector
+(sidebar links carry data-tour attributes in base.html). The last card's button POSTs to
+complete_onboarding, which stamps the user and redirects into the app.
+{% endcomment %}
+<link rel="stylesheet" href="{% static 'css/itik-tour.css' %}?v=2">
+<div id="itik-tour" class="itik-tour" hidden
+     data-complete-url="{% url 'complete_onboarding' %}"
+     data-csrf="{{ csrf_token }}"
+     data-logo="{% static 'images/logo-mark.png' %}">
+    <div class="itik-tour__spot" aria-hidden="true"></div>
+    <div class="itik-tour__card" role="dialog" aria-modal="true" aria-labelledby="itik-tour-title" tabindex="-1">
+        <p class="itik-tour__progress"></p>
+        <h2 id="itik-tour-title" class="itik-tour__title"></h2>
+        <p class="itik-tour__body"></p>
+        <div class="itik-tour__actions">
+            <button type="button" class="itik-tour__skip">{% translate "Skip tour" %}</button>
+            <span class="itik-tour__spacer"></span>
+            <button type="button" class="itik-tour__back">{% translate "Back" %}</button>
+            <button type="button" class="itik-tour__next"></button>
+        </div>
+    </div>
+</div>
+<script type="application/json" id="itik-tour-steps">
+[
+ {"target": null, "icon": true, "title": "{% filter escapejs %}{% translate "Welcome to ItikCare!" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Let's take a quick look around so you know where everything is. It takes less than a minute." %}{% endfilter %}"},
+ {"target": "[data-tour=dashboard]", "title": "{% filter escapejs %}{% translate "Dashboard" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Your home base: today's weather, your latest egg forecast and the most urgent recommendation at a glance." %}{% endfilter %}"},
+ {"target": "[data-tour=log]", "title": "{% filter escapejs %}{% translate "Log Daily Data" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Record each day's eggs, feed and flock details here. The more days you log, the better your forecasts get." %}{% endfilter %}"},
+ {"target": "[data-tour=forecast]", "title": "{% filter escapejs %}{% translate "Forecast & Recommendations" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "See the predicted egg yield for the next days, plus plain-language advice on what to do and why." %}{% endfilter %}"},
+ {"target": "[data-tour=records]", "title": "{% filter escapejs %}{% translate "Farm Records" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Review or correct your past entries. Every change is kept in a history, so your data is never silently overwritten." %}{% endfilter %}"},
+ {"target": "#notif-bell", "title": "{% filter escapejs %}{% translate "Notifications" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Reminders and things that need your attention show up here." %}{% endfilter %}"},
+ {"target": "#profile-avatar-link", "title": "{% filter escapejs %}{% translate "Your account" %}{% endfilter %}", "body": "{% filter escapejs %}{% translate "Update your name, farm address and photo, or install ItikCare on your phone." %}{% endfilter %}"},
+ {"target": null, "icon": true, "final": true, "title": "{% filter escapejs %}{% translate "Ready to start your itik journey?" %}{% endfilter %}", "body": ""}
+]
+</script>
+<script type="application/json" id="itik-tour-labels">
+{"step": "{% filter escapejs %}{% translate "Step {n} of {total}" %}{% endfilter %}",
+ "next": "{% filter escapejs %}{% translate "Next" %}{% endfilter %}",
+ "start": "{% filter escapejs %}{% translate "Start the tour" %}{% endfilter %}",
+ "finish": "{% filter escapejs %}{% translate "Let's go!" %}{% endfilter %}"}
+</script>
+<script src="{% static 'js/itik-tour.js' %}?v=2" defer></script>

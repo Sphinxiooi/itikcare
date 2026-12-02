@@ -8,6 +8,8 @@
 @source "../../forecasting/templates";
 @source "../../recommendations/templates";
 @source "../../dashboard/templates";
+/* The UI backup copy (docs/ui_backup_*) must not feed class names into the build. */
+@source not "../../docs";
 
 
 .app-background {
@@ -118,6 +120,45 @@
    it neither scrolls nor shows its scrollbar. */
 html:has(#log-review-modal) {
     overflow: hidden;
+}
+
+/* Farm Records collapsible cards: the body animates open/closed by transitioning its
+   grid row between 0fr and 1fr (no fixed heights needed), the arrow turns, and the
+   freshly swapped table fades in. Kept deliberately small. */
+.collapse-body {
+    display: grid;
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 220ms ease;
+}
+.collapse-body[data-open="true"] {
+    grid-template-rows: 1fr;
+}
+.collapse-body > .collapse-inner {
+    overflow: hidden;
+    min-height: 0;
+}
+[data-toggle-arrow] {
+    display: inline-block;
+    transition: transform 220ms ease;
+}
+[aria-expanded="true"] [data-toggle-arrow] {
+    transform: rotate(180deg);
+}
+@keyframes records-fade-in {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: none; }
+}
+.records-swapped {
+    animation: records-fade-in 220ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .collapse-body,
+    [data-toggle-arrow] {
+        transition: none;
+    }
+    .records-swapped {
+        animation: none;
+    }
 }
 
 /* Farm Records stat cards (avg egg yield / feed / temp / flock size): the whole
@@ -245,4 +286,230 @@ html.dark dialog::backdrop {
     :where(html.dark) .text-sky-800 { color: #7dd3fc; }
     :where(html.dark) .text-blue-700 { color: #60a5fa; }
     :where(html.dark) .text-blue-800 { color: #93c5fd; }
+}
+
+
+/* ── Sign-in pages (templates/registration/auth_base.html) ───────────────────
+   Entrance animation + "fit in one frame" tightening. The page itself never
+   scrolls on desktop; on short windows the spacing shrinks and optional hint
+   text is hidden instead of adding a scrollbar. */
+@keyframes auth-photo-in {
+    from { opacity: 0; transform: scale(1.08); }
+    to   { opacity: 1; transform: scale(1); }
+}
+@keyframes auth-rise-in {
+    from { opacity: 0; transform: translateY(14px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+.auth-photo-img { animation: auth-photo-in 1.4s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.auth-rise {
+    animation: auth-rise-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--d, 0s);
+}
+/* Form fields and the Google button cascade in after the heading. */
+.auth-stagger > form > *,
+.auth-stagger > :not(form):not(dialog) {
+    animation: auth-rise-in 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.auth-stagger > form > :nth-child(1) { animation-delay: 0.34s; }
+.auth-stagger > form > :nth-child(2) { animation-delay: 0.40s; }
+.auth-stagger > form > :nth-child(3) { animation-delay: 0.46s; }
+.auth-stagger > form > :nth-child(4) { animation-delay: 0.52s; }
+.auth-stagger > form > :nth-child(5) { animation-delay: 0.58s; }
+.auth-stagger > form > :nth-child(6) { animation-delay: 0.64s; }
+.auth-stagger > form > :nth-child(7) { animation-delay: 0.70s; }
+.auth-stagger > form > :nth-child(n+8) { animation-delay: 0.76s; }
+.auth-stagger > :not(form):not(dialog) { animation-delay: 0.7s; }
+
+@media (prefers-reduced-motion: reduce) {
+    .auth-photo-img, .auth-rise, .auth-stagger > :not(form):not(dialog), .auth-stagger > form > * { animation: none; }
+}
+
+/* Short desktop windows (laptops with browser chrome): tighten, then drop hints. */
+@media (min-width: 1024px) and (max-height: 760px) {
+    .auth-heading { font-size: 1.75rem; line-height: 2.1rem; }
+    .auth-subtitle { margin-top: 0.25rem; margin-bottom: 1rem; font-size: 0.875rem; }
+    .auth-footer { margin-top: 1rem; padding-top: 0.75rem; }
+    .auth-body form.space-y-4 > :not(:last-child) { margin-bottom: 0.625rem; }
+}
+@media (max-height: 820px) {
+    .auth-hint { display: none; }
+}
+
+/* Phones / tablets (sign-in pages): 16px inputs stop iOS Safari zooming in on focus;
+   landscape phones get a slim banner so the form keeps most of the screen. */
+@media (max-width: 1023px) {
+    .auth-body input:not([type="checkbox"]),
+    .auth-body select { font-size: 16px; }
+}
+@media (max-width: 1023px) and (max-height: 500px) {
+    .auth-photo { height: 5.5rem; }
+    .auth-photo p { display: none; }
+}
+
+
+/* =================================================================================
+   Design refresh (2026-12) -- sleeker look, clearer "this is clickable" cues.
+   Markup and behaviour are untouched; this layer only restyles. The previous UI is
+   backed up in docs/ui_backup_2026-12-02/.
+   Rules sit in @layer base/components, so any utility class a template sets
+   explicitly still wins, and the night-mode overrides above keep applying.
+   ================================================================================= */
+@theme {
+    --font-sans: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    /* Sign-in pages used a serif for headings; a tight bold sans reads more modern. */
+    --font-serif: "Inter", ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+    --shadow-card: 0 1px 2px rgb(16 24 40 / 0.04), 0 2px 8px -2px rgb(16 24 40 / 0.06);
+    --shadow-lift: 0 2px 4px rgb(16 24 40 / 0.06), 0 12px 24px -8px rgb(16 24 40 / 0.14);
+}
+
+@layer base {
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+        font-feature-settings: "cv11", "ss03";
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+    h1, h2, h3 { letter-spacing: -0.015em; }
+    .font-serif { font-weight: 700; letter-spacing: -0.025em; }
+
+    /* Tailwind v4 resets buttons to the default arrow cursor -- restore the hand so
+       every clickable control reads as clickable. */
+    button:not(:disabled), [type="button"]:not(:disabled), [type="submit"]:not(:disabled),
+    [type="reset"]:not(:disabled), [role="button"], summary, select, label[for],
+    input[type="checkbox"], input[type="radio"], input[type="file"] { cursor: pointer; }
+    button:disabled, [type="submit"]:disabled, [aria-disabled="true"] { cursor: not-allowed; }
+
+    /* One visible keyboard-focus ring for every link/button. */
+    :where(a, button, summary, [role="button"], [tabindex]):focus-visible {
+        outline: 2px solid #10b981;
+        outline-offset: 2px;
+    }
+}
+
+@layer components {
+    /* ---- Solid green buttons & links: raised, lift on hover, press on click ---- */
+    :is(a, button).bg-emerald-700, :is(a, button).bg-emerald-600 {
+        box-shadow: 0 1px 2px rgb(4 120 87 / 0.30), inset 0 1px 0 rgb(255 255 255 / 0.12);
+        transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease, color 150ms ease;
+    }
+    :is(a, button).bg-emerald-700:not(:disabled):hover, :is(a, button).bg-emerald-600:not(:disabled):hover {
+        box-shadow: 0 6px 14px -4px rgb(4 120 87 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.12);
+    }
+    :is(a, button).bg-emerald-700:not(:disabled):active, :is(a, button).bg-emerald-600:not(:disabled):active {
+        transform: translateY(1px) scale(0.99);
+        box-shadow: 0 1px 2px rgb(4 120 87 / 0.30);
+    }
+    main :is(a, button).bg-emerald-700:not(:disabled):hover, main :is(a, button).bg-emerald-600:not(:disabled):hover {
+        transform: translateY(-1px);
+    }
+    :is(a, button):is(.bg-red-700, .bg-red-600) {
+        box-shadow: 0 1px 2px rgb(185 28 28 / 0.30);
+        transition: background-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+    }
+    :is(a, button):is(.bg-red-700, .bg-red-600):not(:disabled):active { transform: translateY(1px) scale(0.99); }
+    button:disabled, [type="submit"]:disabled { opacity: 0.6; box-shadow: none; }
+
+    /* ---- Text links inside pages: underlined so they are obviously clickable ---- */
+    main a:is(.text-emerald-600, .text-emerald-700, .text-emerald-800):not([class*="bg-"]):not([class*="border"]):not(.no-underline) {
+        text-decoration-line: underline;
+        text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+        text-decoration-thickness: 1.5px;
+        text-underline-offset: 3px;
+        transition: text-decoration-color 150ms ease, color 150ms ease;
+    }
+    main a:is(.text-emerald-600, .text-emerald-700, .text-emerald-800):not([class*="bg-"]):not([class*="border"]):not(.no-underline):hover {
+        text-decoration-color: currentColor;
+    }
+    /* Outlined / ghost buttons get a clear hover fill */
+    main :is(a, button).border:is(.border-emerald-600, .border-emerald-700):not([class*="bg-"]):hover {
+        background-color: var(--color-emerald-50);
+    }
+
+    /* ---- Cards ---- */
+    main .rounded-xl.border, main .rounded-2xl.border { box-shadow: var(--shadow-card); }
+    main a.rounded-xl.border:hover { box-shadow: var(--shadow-lift); }
+
+    /* ---- Form fields: friendlier radius and a soft focus glow ---- */
+    :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) {
+        border-radius: 0.625rem;
+        transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+    }
+    :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):not(:disabled):hover {
+        border-color: var(--color-gray-400);
+    }
+    :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus {
+        border-color: #059669;
+        box-shadow: 0 0 0 3px rgb(16 185 129 / 0.20);
+    }
+    input[type="checkbox"], input[type="radio"] { accent-color: #047857; }
+
+    /* ---- Tables: row hover so the row you are on is easy to follow ---- */
+    main tbody tr { transition: background-color 120ms ease; }
+    main tbody tr:hover { background-color: var(--color-emerald-50); }
+}
+
+/* ---- Deliberate overrides (unlayered) ---- */
+/* Each page's outer white panel: rounder, softer, breathing room. */
+main > div.bg-white.rounded-xl { border-radius: 1.25rem; box-shadow: var(--shadow-card); border-color: color-mix(in srgb, var(--color-gray-200) 70%, transparent); }
+@media (max-width: 639px) {
+    main { padding: 0.75rem 0.75rem 6rem; }
+    main > div.bg-white.rounded-xl { padding: 1rem; border-radius: 1rem; }
+}
+
+/* App chrome: header + sidebar */
+#app-header { box-shadow: 0 1px 0 rgb(16 24 40 / 0.04), 0 8px 24px -16px rgb(16 24 40 / 0.18); }
+#sidebar nav a, #sidebar nav button { min-height: 2.75rem; }
+#sidebar nav a.bg-emerald-700 { box-shadow: 0 6px 14px -6px rgb(4 120 87 / 0.55); }
+html.dark #app-header { box-shadow: 0 1px 0 rgb(255 255 255 / 0.05); }
+
+/* Mobile bottom tab bar (base.html): the four main pages one tap away */
+.tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    padding: 0.25rem 0.5rem calc(0.25rem + env(safe-area-inset-bottom));
+    background: rgb(255 255 255 / 0.94); backdrop-filter: blur(12px);
+    border-top: 1px solid var(--color-gray-200);
+    box-shadow: 0 -8px 24px -16px rgb(16 24 40 / 0.25);
+}
+html.dark .tabbar { background: rgb(21 31 28 / 0.94); }
+.tabbar__item {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.125rem;
+    min-height: 3.25rem; padding: 0.25rem; border-radius: 0.875rem;
+    font-size: 0.6875rem; line-height: 1.1; font-weight: 600; text-align: center;
+    color: var(--color-gray-500); transition: background-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+button.tabbar__item { background: none; border: 0; }
+.tabbar__item:hover { background: var(--color-emerald-50); color: #047857; }
+.tabbar__item:active { transform: scale(0.96); }
+.tabbar__item[aria-current="page"] { color: #047857; background: var(--color-emerald-50); }
+.tabbar__item[aria-current="page"] svg { stroke-width: 2.4; }
+html.dark .tabbar__item:hover, html.dark .tabbar__item[aria-current="page"] { color: #34d399; }
+@media (min-width: 768px) { .tabbar { display: none; } }
+
+/* Touch devices: comfortable tap targets for the main action buttons */
+@media (pointer: coarse) {
+    main :is(a, button).bg-emerald-700, main :is(a, button).bg-emerald-600 { min-height: 2.75rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+    :is(a, button).bg-emerald-700, :is(a, button).bg-emerald-600 { transition: none; }
+    main :is(a, button).bg-emerald-700:hover, .tabbar__item:active { transform: none; }
+}
+
+/* Phones: the sidebar becomes a bottom sheet opened by the "Menu" tab. It lists only
+   what the tab bar does not -- language, night mode and logout. */
+@media (max-width: 767px) {
+    #sidebar {
+        top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 85vh;
+        border-radius: 1.5rem 1.5rem 0 0; border: 0; box-shadow: 0 -16px 40px -12px rgb(0 0 0 / 0.3);
+        translate: 0 100%; padding-bottom: env(safe-area-inset-bottom);
+    }
+    #sidebar:not(.-translate-x-full) { translate: 0 0; }
+    #sidebar::before { content: ""; order: 0; align-self: center; width: 2.5rem; height: 0.3rem; margin-top: 0.6rem; border-radius: 999px; background: var(--color-gray-300); }
+    #sidebar > div { order: 1; border-top: 0; }
+    #sidebar > nav { order: 2; padding-top: 0; }
+    #sidebar > nav > a { display: none; }
+    /* Logout is not in the sheet on phones: it is on the Account Settings (profile) page. */
+    #sidebar > nav { display: none; }
+    #sidebar > div { padding-bottom: 0.5rem; }
 }
