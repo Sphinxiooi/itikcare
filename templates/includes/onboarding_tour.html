@@ -6,7 +6,7 @@ to replay it. Behaviour: static/js/itik-tour.js. Steps point at elements by CSS 
 (sidebar links carry data-tour attributes in base.html). The last card's button POSTs to
 complete_onboarding, which stamps the user and redirects into the app.
 {% endcomment %}
-<link rel="stylesheet" href="{% static 'css/itik-tour.css' %}?v=2">
+<link rel="stylesheet" href="{% static 'css/itik-tour.css' %}?v=3">
 <div id="itik-tour" class="itik-tour" hidden
      data-complete-url="{% url 'complete_onboarding' %}"
      data-csrf="{{ csrf_token }}"
@@ -42,4 +42,4 @@ complete_onboarding, which stamps the user and redirects into the app.
  "start": "{% filter escapejs %}{% translate "Start the tour" %}{% endfilter %}",
  "finish": "{% filter escapejs %}{% translate "Let's go!" %}{% endfilter %}"}
 </script>
-<script src="{% static 'js/itik-tour.js' %}?v=3" defer></script>
+<script src="{% static 'js/itik-tour.js' %}?v=4" defer></script>

@@ -17,6 +17,16 @@
     background: #fff; color: #1f2937; border-radius: 16px; box-shadow: 0 20px 50px rgb(0 0 0 / .35);
     outline: none;
 }
+/* Arrow: a rotated square on the card edge that faces the target. itik-tour.js sets
+   data-arrow (down / up / left) and --arrow-at (position along that edge). */
+.itik-tour__card[data-arrow]::before {
+    content: ""; position: absolute; width: 1rem; height: 1rem; background: inherit;
+    border-radius: 2px; transform: translate(-50%, -50%) rotate(45deg);
+}
+.itik-tour__card[data-arrow="down"]::before { top: 100%; left: var(--arrow-at); }
+.itik-tour__card[data-arrow="up"]::before { top: 0; left: var(--arrow-at); }
+.itik-tour__card[data-arrow="left"]::before { left: 0; top: var(--arrow-at); }
+
 .itik-tour__card--center { top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; }
 .itik-tour__progress { font-size: .75rem; font-weight: 600; color: #047857; margin: 0 0 .25rem; }
 .itik-tour__progress:empty { display: none; }
@@ -28,7 +38,7 @@
 .itik-tour__card--center .itik-tour__actions { justify-content: center; flex-wrap: wrap; }
 .itik-tour__spacer { flex: 1; }
 .itik-tour__card--center .itik-tour__spacer { display: none; }
-.itik-tour button { font: inherit; font-size: .875rem; cursor: pointer; border-radius: 9999px; padding: .5rem 1.1rem; transition: background-color .15s ease, color .15s ease; }
+.itik-tour button { font: inherit; font-size: .875rem; white-space: nowrap; cursor: pointer; border-radius: 9999px; padding: .5rem 1.1rem; transition: background-color .15s ease, color .15s ease; }
 .itik-tour button[hidden] { display: none; }
 .itik-tour__next { background: #047857; color: #fff; border: 0; font-weight: 600; }
 .itik-tour__next:hover { background: #065f46; }

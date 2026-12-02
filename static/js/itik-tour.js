@@ -23,6 +23,8 @@
     var index = 0;
     var PAD = 6;
     var MARGIN = 12;
+    var RING = 3;      // width of the spotlight's green outline
+    var CORNER = 22;   // closest the arrow may get to a card corner
 
     function isDrawer() { return window.matchMedia("(max-width: 767px)").matches; }
 
@@ -46,35 +48,52 @@
         card.classList.toggle("itik-tour__card--center", !target);
         card.classList.toggle("itik-tour__card--final", !!step.final);
         spot.classList.toggle("itik-tour__spot--none", !target);
+        card.removeAttribute("data-arrow");
         if (!target) {
-            card.style.top = "";
-            card.style.left = "";
+            // Drop the last step's inline position, or it would override the centred styles.
+            card.style.top = card.style.left = "";
+            spot.style.top = spot.style.left = spot.style.width = spot.style.height = "";
             return;
         }
         var r = target.getBoundingClientRect();
-        spot.style.top = (r.top - PAD) + "px";
-        spot.style.left = (r.left - PAD) + "px";
-        spot.style.width = (r.width + PAD * 2) + "px";
-        spot.style.height = (r.height + PAD * 2) + "px";
+        var vw = window.innerWidth;
+        var vh = window.innerHeight;
+        // Keep the whole ring on screen: bottom tabs and the avatar touch the edges.
+        var x = Math.max(RING, r.left - PAD);
+        var y = Math.max(RING, r.top - PAD);
+        spot.style.left = x + "px";
+        spot.style.top = y + "px";
+        spot.style.width = (Math.min(vw - RING, r.right + PAD) - x) + "px";
+        spot.style.height = (Math.min(vh - RING, r.bottom + PAD) - y) + "px";
 
         var cw = card.offsetWidth;
         var ch = card.offsetHeight;
-        var vw = window.innerWidth;
-        var vh = window.innerHeight;
         var left;
         var top;
+        var arrow;   // the card edge the arrow sits on, i.e. the side facing the target
         if (!isDrawer() && r.right + MARGIN + PAD + cw <= vw - MARGIN) {
             left = r.right + MARGIN + PAD;              // beside the target (desktop sidebar)
             top = r.top;
+            arrow = "left";
         } else {
-            left = r.left + r.width / 2 - cw / 2;       // below it (header icons, phones)
+            left = r.left + r.width / 2 - cw / 2;       // below it (header icons)
             top = r.bottom + MARGIN + PAD;
-            if (top + ch > vh - MARGIN) { top = Math.max(MARGIN, r.top - ch - MARGIN - PAD); }
+            arrow = "up";
+            if (top + ch > vh - MARGIN) {               // above it (bottom tab bar)
+                top = r.top - ch - MARGIN - PAD;
+                arrow = "down";
+            }
         }
         left = Math.min(Math.max(MARGIN, left), vw - cw - MARGIN);
         top = Math.min(Math.max(MARGIN, top), vh - ch - MARGIN);
         card.style.left = left + "px";
         card.style.top = top + "px";
+
+        // Aim the arrow at the middle of the target, staying clear of the rounded corners.
+        var along = arrow === "left" ? r.top + r.height / 2 - top : r.left + r.width / 2 - left;
+        var length = arrow === "left" ? ch : cw;
+        card.style.setProperty("--arrow-at", Math.min(Math.max(CORNER, along), length - CORNER) + "px");
+        card.setAttribute("data-arrow", arrow);
     }
 
     function show(i) {
