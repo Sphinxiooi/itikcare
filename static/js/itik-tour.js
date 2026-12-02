@@ -32,8 +32,17 @@
         sidebar.classList.toggle("-translate-x-full", !open);
     }
 
+    // On phones the four main pages also sit in the bottom tab bar. Point at that tab
+    // (where the farmer will actually tap) instead of opening the drawer.
+    function tabFor(step) {
+        var m = step.target && step.target.match(/^\[data-tour=(\w+)\]$/);
+        if (!m || !isDrawer()) { return null; }
+        var tab = document.querySelector('[data-tour-tab="' + m[1] + '"]');
+        return tab && tab.getClientRects().length ? tab : null;
+    }
+
     function place(step) {
-        var target = step.target ? document.querySelector(step.target) : null;
+        var target = tabFor(step) || (step.target ? document.querySelector(step.target) : null);
         card.classList.toggle("itik-tour__card--center", !target);
         card.classList.toggle("itik-tour__card--final", !!step.final);
         spot.classList.toggle("itik-tour__spot--none", !target);
@@ -71,7 +80,7 @@
     function show(i) {
         index = i;
         var step = steps[i];
-        var inSidebar = !!(step.target && step.target.indexOf("data-tour") !== -1);
+        var inSidebar = !!(step.target && step.target.indexOf("data-tour") !== -1) && !tabFor(step);
         setDrawer(inSidebar);
 
         // Steps 1..N-2 are the numbered "stops"; the welcome and final cards are unnumbered.
