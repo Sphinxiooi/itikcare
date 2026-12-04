@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from django_ratelimit.decorators import ratelimit
 
@@ -65,13 +66,17 @@ def _bootstrap_train(request, user):
         )
 
 
+@never_cache  # so Back asks the server again instead of showing a saved copy of the form
 @ratelimit(key="ip", rate="5/d", method="POST", block=True)
 @transaction.atomic
 def signup(request):
     """Farmer signup (5/day/IP), then a synchronous untuned bootstrap training run.
 
     Runs inline so the model exists before the farmer's first daily log is forecast.
+    A farmer who is already signed in is sent to the dashboard instead.
     """
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     if request.method == "POST":
         form = SignupForm(request.POST)
         if form.is_valid():
@@ -426,6 +431,8 @@ def set_new_password(request):
 # ---------- Google sign-in ----------
 def google_login(request):
     """Send the farmer to Google's consent screen (state token + validated ?next= kept in the session)."""
+    if request.user.is_authenticated:
+        return redirect("dashboard")
     if not settings.GOOGLE_OAUTH_CLIENT_ID:
         messages.error(request, _("Google sign-in isn't available right now."))
         return redirect("login")
@@ -458,6 +465,9 @@ def google_callback(request):
     state = request.GET.get("state")
     code = request.GET.get("code")
     if not code or not state or state != expected_state:
+        # Back after a Google sign-in replays this used-up link: nothing went wrong
+        if request.user.is_authenticated:
+            return redirect("dashboard")
         logger.warning(
             "Google sign-in state check failed: code_present=%s state_present=%s "
             "state_matches=%s",

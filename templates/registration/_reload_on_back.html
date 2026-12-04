@@ -1,0 +1,9 @@
+{# Some browsers restore this page from memory on Back without asking the server. #}
+{# Reload it so a signed-in farmer gets redirected to the dashboard. #}
+<script>
+    window.addEventListener("pageshow", function (event) {
+        if (event.persisted) {
+            window.location.replace(window.location.href);
+        }
+    });
+</script>

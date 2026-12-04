@@ -17,6 +17,9 @@ urlpatterns = [
         accounts_views.RateLimitedLoginView.as_view(
             authentication_form=StyledAuthenticationForm,
             template_name='registration/login.html',
+            # A signed-in farmer who presses Back goes to the dashboard, not an empty
+            # form that looks like they were logged out
+            redirect_authenticated_user=True,
         ),
         name='login',
     ),

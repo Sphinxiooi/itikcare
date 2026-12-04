@@ -62,3 +62,7 @@
 {% block footer %}
 {% translate "New to ItikCare?" %} <a href="{% url 'signup' %}" class="font-semibold text-gray-900 underline underline-offset-4 decoration-gray-300 hover:decoration-emerald-700">{% translate "Create a farm account" %}</a>
 {% endblock %}
+
+{% block scripts %}
+{% include "registration/_reload_on_back.html" %}
+{% endblock %}

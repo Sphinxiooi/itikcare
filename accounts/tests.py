@@ -118,6 +118,7 @@ class SignupRateLimitTests(TestCase):
         for i in range(5):
             response = self._post(f"ratelimitfarmer{i}")
             self.assertNotEqual(response.status_code, 403)
+            self.client.logout()  # each attempt must be a signed-out visitor
 
         response = self._post("ratelimitfarmer5")
         self.assertEqual(response.status_code, 403)
@@ -1055,6 +1056,7 @@ class SignupContactAndConsentTests(TestCase):
 
     def test_blank_contact_still_creates_account(self, *mocks):
         self._post()
+        self.client.logout()  # a signed-in browser can't create a second account
         self._post(full_name="Maria Santos")
         # Two blank phone numbers must not collide on the unique index (stored as NULL).
         self.assertEqual(User.objects.filter(phone_number__isnull=True).count(), 2)
